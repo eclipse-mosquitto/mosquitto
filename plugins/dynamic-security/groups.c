@@ -133,12 +133,7 @@ int dynsec_groups__process_add_role(struct dynsec__data *data, struct mosquitto_
 		return MOSQ_ERR_INVAL;
 	}
 	json_get_int(cmd->j_command, "priority", &priority, true, -1);
-	if(priority > PRIORITY_MAX){
-		priority = PRIORITY_MAX;
-	}
-	if(priority < -PRIORITY_MAX){
-		priority = -PRIORITY_MAX;
-	}
+	enforce_priority_limits(&priority);
 
 	group = dynsec_groups__find(data, groupname);
 	if(group == NULL){
@@ -273,12 +268,7 @@ int dynsec_groups__config_load(struct dynsec__data *data, cJSON *tree)
 						const char *rolename;
 						if(json_get_string(j_role, "rolename", &rolename, false) == MOSQ_ERR_SUCCESS){
 							json_get_int(j_role, "priority", &priority, true, -1);
-							if(priority > PRIORITY_MAX){
-								priority = PRIORITY_MAX;
-							}
-							if(priority < -PRIORITY_MAX){
-								priority = -PRIORITY_MAX;
-							}
+							enforce_priority_limits(&priority);
 							role = dynsec_roles__find(data, rolename);
 							dynsec_rolelist__group_add(group, role, priority);
 						}
@@ -298,12 +288,7 @@ int dynsec_groups__config_load(struct dynsec__data *data, cJSON *tree)
 						const char *username;
 						if(json_get_string(j_client, "username", &username, false) == MOSQ_ERR_SUCCESS){
 							json_get_int(j_client, "priority", &priority, true, -1);
-							if(priority > PRIORITY_MAX){
-								priority = PRIORITY_MAX;
-							}
-							if(priority < -PRIORITY_MAX){
-								priority = -PRIORITY_MAX;
-							}
+							enforce_priority_limits(&priority);
 							dynsec_groups__add_client(data, username, group->groupname, priority, false);
 						}
 					}
@@ -590,12 +575,7 @@ int dynsec_groups__process_add_client(struct dynsec__data *data, struct mosquitt
 	}
 
 	json_get_int(cmd->j_command, "priority", &priority, true, -1);
-	if(priority > PRIORITY_MAX){
-		priority = PRIORITY_MAX;
-	}
-	if(priority < -PRIORITY_MAX){
-		priority = -PRIORITY_MAX;
-	}
+	enforce_priority_limits(&priority);
 
 	rc = dynsec_groups__add_client(data, username, groupname, priority, true);
 	if(rc == MOSQ_ERR_SUCCESS){
@@ -1065,12 +1045,7 @@ int dynsec_groups__process_modify(struct dynsec__data *data, struct mosquitto_co
 				const char *username;
 				if(json_get_string(j_client, "username", &username, false) == MOSQ_ERR_SUCCESS){
 					json_get_int(j_client, "priority", &priority, true, -1);
-					if(priority > PRIORITY_MAX){
-						priority = PRIORITY_MAX;
-					}
-					if(priority < -PRIORITY_MAX){
-						priority = -PRIORITY_MAX;
-					}
+					enforce_priority_limits(&priority);
 					dynsec_groups__add_client(data, username, groupname, priority, false);
 				}
 			}
