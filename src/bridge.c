@@ -63,6 +63,110 @@ static int bridge__connect_step2(struct mosquitto *context);
 #endif
 static void bridge__packet_cleanup(struct mosquitto *context);
 
+static int bridge__local_send_notification(struct mosquitto *context)
+{
+	if(context->bridge->notifications){
+		char *notification_topic;
+		size_t notification_topic_len;
+		uint8_t notification_payload;
+		uint8_t qos;
+		if(context->max_qos == 0){
+			qos = 0;
+		}else{
+			qos = 1;
+		}
+		if(context->bridge->notification_topic){
+			if(!context->bridge->initial_notification_done){
+				notification_payload = '1';
+				db__messages_easy_queue(context, context->bridge->notification_topic, qos, 1, &notification_payload, 1, MSG_EXPIRY_INFINITE, NULL);
+				context->bridge->initial_notification_done = true;
+			}
+			notification_payload = '0';
+			int rc = will__set(context, context->bridge->notification_topic, 1, &notification_payload, qos, true, NULL);
+			if(rc != MOSQ_ERR_SUCCESS){
+				return rc;
+			}
+		}else{
+			notification_topic_len = strlen(context->bridge->remote_clientid)+strlen("$SYS/broker/connection//state");
+			notification_topic = mosquitto_malloc(sizeof(char)*(notification_topic_len+1));
+			if(!notification_topic){
+				return MOSQ_ERR_NOMEM;
+			}
+
+			snprintf(notification_topic, notification_topic_len+1, "$SYS/broker/connection/%s/state", context->bridge->remote_clientid);
+
+			if(!context->bridge->initial_notification_done){
+				notification_payload = '1';
+
+				db__messages_easy_queue(context, notification_topic, qos, 1, &notification_payload, 1, MSG_EXPIRY_INFINITE, NULL);
+				context->bridge->initial_notification_done = true;
+			}
+
+			notification_payload = '0';
+			int rc = will__set(context, notification_topic, 1, &notification_payload, qos, true, NULL);
+			mosquitto_FREE(notification_topic);
+			if(rc != MOSQ_ERR_SUCCESS){
+				return rc;
+			}
+		}
+	}
+	return MOSQ_ERR_SUCCESS;
+}
+
+
+static int bridge__remote_send_notification(struct mosquitto *context)
+{
+	char *notification_topic;
+	size_t notification_topic_len;
+	bool retain = true;
+	uint8_t qos;
+
+	if(context->bridge->notifications){
+		if(context->max_qos == 0){
+			qos = 0;
+		}else{
+			qos = 1;
+		}
+		if(!context->retain_available){
+			retain = false;
+		}
+		char notification_payload = '1';
+		if(context->bridge->notification_topic){
+			if(!context->bridge->notifications_local_only && context->msgs_out.inflight_quota > 0){
+				util__decrement_send_quota(context);
+				if(send__real_publish(context, mosquitto__mid_generate(context),
+						context->bridge->notification_topic, 1, &notification_payload, qos, retain, 0, 0, NULL, 0)){
+
+					return 1;
+				}
+			}
+			db__messages_easy_queue(context, context->bridge->notification_topic, qos, 1, &notification_payload, 1, MSG_EXPIRY_INFINITE, NULL);
+		}else{
+			notification_topic_len = strlen(context->bridge->remote_clientid)+strlen("$SYS/broker/connection//state");
+			notification_topic = mosquitto_malloc(sizeof(char)*(notification_topic_len+1));
+			if(!notification_topic){
+				return MOSQ_ERR_NOMEM;
+			}
+
+			snprintf(notification_topic, notification_topic_len+1, "$SYS/broker/connection/%s/state", context->bridge->remote_clientid);
+			if(!context->bridge->notifications_local_only && context->msgs_out.inflight_quota > 0){
+				util__decrement_send_quota(context);
+				if(send__real_publish(context, mosquitto__mid_generate(context),
+						notification_topic, 1, &notification_payload, qos, retain, 0, 0, NULL, 0)){
+
+					mosquitto_FREE(notification_topic);
+					return 1;
+				}
+
+			}
+			db__messages_easy_queue(context, notification_topic, qos, 1, &notification_payload, 1, MSG_EXPIRY_INFINITE, NULL);
+			mosquitto_FREE(notification_topic);
+		}
+	}
+	return MOSQ_ERR_SUCCESS;
+}
+
+
 static struct mosquitto *bridge__new(struct mosquitto__bridge *bridge)
 {
 	struct mosquitto *new_context = NULL;
@@ -251,11 +355,7 @@ static int bridge__set_tcp_user_timeout(struct mosquitto *context)
 static int bridge__connect_step1(struct mosquitto *context)
 {
 	int rc;
-	char *notification_topic;
-	size_t notification_topic_len;
-	uint8_t notification_payload;
 	struct mosquitto__bridge_topic *cur_topic;
-	uint8_t qos;
 
 	if(!context || !context->bridge){
 		return MOSQ_ERR_INVAL;
@@ -301,45 +401,9 @@ static int bridge__connect_step1(struct mosquitto *context)
 		}
 	}
 
-	if(context->bridge->notifications){
-		if(context->max_qos == 0){
-			qos = 0;
-		}else{
-			qos = 1;
-		}
-		if(context->bridge->notification_topic){
-			if(!context->bridge->initial_notification_done){
-				notification_payload = '0';
-				db__messages_easy_queue(context, context->bridge->notification_topic, qos, 1, &notification_payload, 1, MSG_EXPIRY_INFINITE, NULL);
-				context->bridge->initial_notification_done = true;
-			}
-			notification_payload = '0';
-			rc = will__set(context, context->bridge->notification_topic, 1, &notification_payload, qos, true, NULL);
-			if(rc != MOSQ_ERR_SUCCESS){
-				return rc;
-			}
-		}else{
-			notification_topic_len = strlen(context->bridge->remote_clientid)+strlen("$SYS/broker/connection//state");
-			notification_topic = mosquitto_malloc(sizeof(char)*(notification_topic_len+1));
-			if(!notification_topic){
-				return MOSQ_ERR_NOMEM;
-			}
-
-			snprintf(notification_topic, notification_topic_len+1, "$SYS/broker/connection/%s/state", context->bridge->remote_clientid);
-
-			if(!context->bridge->initial_notification_done){
-				notification_payload = '0';
-				db__messages_easy_queue(context, notification_topic, qos, 1, &notification_payload, 1, MSG_EXPIRY_INFINITE, NULL);
-				context->bridge->initial_notification_done = true;
-			}
-
-			notification_payload = '0';
-			rc = will__set(context, notification_topic, 1, &notification_payload, qos, true, NULL);
-			mosquitto_FREE(notification_topic);
-			if(rc != MOSQ_ERR_SUCCESS){
-				return rc;
-			}
-		}
+	rc = bridge__local_send_notification(context);
+	if(rc){
+		return rc;
 	}
 
 	log__printf(NULL, MOSQ_LOG_NOTICE, "Connecting bridge (step 1) %s (%s:%d)", context->bridge->name, context->bridge->addresses[context->bridge->cur_address].address, context->bridge->addresses[context->bridge->cur_address].port);
@@ -482,9 +546,6 @@ int bridge__connect_step3(struct mosquitto *context)
 int bridge__connect(struct mosquitto *context)
 {
 	int rc, rc2;
-	char *notification_topic = NULL;
-	size_t notification_topic_len;
-	uint8_t notification_payload;
 	struct mosquitto__bridge_topic *cur_topic;
 	uint8_t qos;
 
@@ -538,47 +599,9 @@ int bridge__connect(struct mosquitto *context)
 		}
 	}
 
-	if(context->bridge->notifications){
-		if(context->max_qos == 0){
-			qos = 0;
-		}else{
-			qos = 1;
-		}
-		if(context->bridge->notification_topic){
-			if(!context->bridge->initial_notification_done){
-				notification_payload = '0';
-				db__messages_easy_queue(context, context->bridge->notification_topic, qos, 1, &notification_payload, 1, MSG_EXPIRY_INFINITE, NULL);
-				context->bridge->initial_notification_done = true;
-			}
-
-			notification_payload = '0';
-			rc = will__set(context, context->bridge->notification_topic, 1, &notification_payload, qos, true, NULL);
-			if(rc != MOSQ_ERR_SUCCESS){
-				return rc;
-			}
-		}else{
-			notification_topic_len = strlen(context->bridge->remote_clientid)+strlen("$SYS/broker/connection//state");
-			notification_topic = mosquitto_malloc(sizeof(char)*(notification_topic_len+1));
-			if(!notification_topic){
-				return MOSQ_ERR_NOMEM;
-			}
-
-			snprintf(notification_topic, notification_topic_len+1, "$SYS/broker/connection/%s/state", context->bridge->remote_clientid);
-
-			if(!context->bridge->initial_notification_done){
-				notification_payload = '0';
-				db__messages_easy_queue(context, notification_topic, qos, 1, &notification_payload, 1, MSG_EXPIRY_INFINITE, NULL);
-				context->bridge->initial_notification_done = true;
-			}
-
-			notification_payload = '0';
-			rc = will__set(context, notification_topic, 1, &notification_payload, qos, true, NULL);
-			if(rc != MOSQ_ERR_SUCCESS){
-				mosquitto_FREE(notification_topic);
-				return rc;
-			}
-			mosquitto_FREE(notification_topic);
-		}
+	rc = bridge__local_send_notification(context);
+	if(rc){
+		return rc;
 	}
 
 	log__printf(NULL, MOSQ_LOG_NOTICE, "Connecting bridge %s (%s:%d)", context->bridge->name, context->bridge->addresses[context->bridge->cur_address].address, context->bridge->addresses[context->bridge->cur_address].port);
@@ -664,52 +687,12 @@ int bridge__connect(struct mosquitto *context)
 
 int bridge__on_connect(struct mosquitto *context)
 {
-	char *notification_topic;
-	size_t notification_topic_len;
 	struct mosquitto__bridge_topic *cur_topic;
 	int sub_opts;
-	bool retain = true;
-	uint8_t qos;
 
-	if(context->bridge->notifications){
-		if(context->max_qos == 0){
-			qos = 0;
-		}else{
-			qos = 1;
-		}
-		if(!context->retain_available){
-			retain = false;
-		}
-		char notification_payload = '1';
-		if(context->bridge->notification_topic){
-			if(!context->bridge->notifications_local_only){
-				if(send__real_publish(context, mosquitto__mid_generate(context),
-						context->bridge->notification_topic, 1, &notification_payload, qos, retain, 0, 0, NULL, 0)){
-
-					return 1;
-				}
-			}
-			db__messages_easy_queue(context, context->bridge->notification_topic, qos, 1, &notification_payload, 1, MSG_EXPIRY_INFINITE, NULL);
-		}else{
-			notification_topic_len = strlen(context->bridge->remote_clientid)+strlen("$SYS/broker/connection//state");
-			notification_topic = mosquitto_malloc(sizeof(char)*(notification_topic_len+1));
-			if(!notification_topic){
-				return MOSQ_ERR_NOMEM;
-			}
-
-			snprintf(notification_topic, notification_topic_len+1, "$SYS/broker/connection/%s/state", context->bridge->remote_clientid);
-			notification_payload = '1';
-			if(!context->bridge->notifications_local_only){
-				if(send__real_publish(context, mosquitto__mid_generate(context),
-						notification_topic, 1, &notification_payload, qos, retain, 0, 0, NULL, 0)){
-
-					mosquitto_FREE(notification_topic);
-					return 1;
-				}
-			}
-			db__messages_easy_queue(context, notification_topic, qos, 1, &notification_payload, 1, MSG_EXPIRY_INFINITE, NULL);
-			mosquitto_FREE(notification_topic);
-		}
+	int rc = bridge__remote_send_notification(context);
+	if(rc){
+		return rc;
 	}
 
 	LL_FOREACH(context->bridge->topics, cur_topic){
