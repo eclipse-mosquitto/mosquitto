@@ -5,6 +5,8 @@
 - Fix bridge notifications not taking the receive-maximum quota into account.
 - Fix incorrect number of messages being sent to a bridge in the case that its
   receive-maximum was reduced when it reconnected.
+- Fix automatic bridges sometimes reconnecting later than their restart
+  timeout.
 
 # libcommon
 - Fix out of bounds read on mosquitto_trimblanks empty string.
