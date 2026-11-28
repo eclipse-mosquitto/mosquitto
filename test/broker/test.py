@@ -114,6 +114,7 @@ tests = [
     (1, './07-will-delay-session-expiry2.py'),
     (1, './07-will-delay.py'),
     (1, './07-will-disconnect-with-will.py'),
+    (1, './07-will-disconnect-reason.py'),
     (1, './07-will-no-flag.py'),
     (1, './07-will-null-topic.py'),
     (1, './07-will-null.py'),

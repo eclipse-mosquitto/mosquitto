@@ -137,6 +137,7 @@ msg_sequence_test:
 	./07-will-delay-session-expiry2.py
 	./07-will-delay.py
 	./07-will-disconnect-with-will.py
+	./07-will-disconnect-reason.py
 	./07-will-no-flag.py
 	./07-will-null-topic.py
 	./07-will-null.py

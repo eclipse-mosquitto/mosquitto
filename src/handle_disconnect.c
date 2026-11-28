@@ -46,10 +46,46 @@ int handle__disconnect(struct mosquitto *context)
 	}
 
 	if(context->protocol == mosq_p_mqtt5 && context->in_packet.remaining_length > 0){
-		/* FIXME - must handle reason code */
 		rc = packet__read_byte(&context->in_packet, &reason_code);
 		if(rc){
 			return rc;
+		}
+
+		switch(reason_code){
+			case MQTT_RC_SUCCESS:
+			case MQTT_RC_DISCONNECT_WITH_WILL_MSG:
+			case MQTT_RC_UNSPECIFIED:
+			case MQTT_RC_MALFORMED_PACKET:
+			case MQTT_RC_PROTOCOL_ERROR:
+			case MQTT_RC_IMPLEMENTATION_SPECIFIC:
+			case MQTT_RC_TOPIC_NAME_INVALID:
+			case MQTT_RC_RECEIVE_MAXIMUM_EXCEEDED:
+			case MQTT_RC_TOPIC_ALIAS_INVALID:
+			case MQTT_RC_PACKET_TOO_LARGE:
+			case MQTT_RC_MESSAGE_RATE_TOO_HIGH:
+			case MQTT_RC_QUOTA_EXCEEDED:
+			case MQTT_RC_ADMINISTRATIVE_ACTION:
+			case MQTT_RC_PAYLOAD_FORMAT_INVALID:
+				break;
+			/* These DISCONNECT reasons may only be sent by the server. */
+			case MQTT_RC_NOT_AUTHORIZED:
+			case MQTT_RC_SERVER_BUSY:
+			case MQTT_RC_SERVER_SHUTTING_DOWN:
+			case MQTT_RC_KEEP_ALIVE_TIMEOUT:
+			case MQTT_RC_SESSION_TAKEN_OVER:
+			case MQTT_RC_TOPIC_FILTER_INVALID:
+			case MQTT_RC_RETAIN_NOT_SUPPORTED:
+			case MQTT_RC_QOS_NOT_SUPPORTED:
+			case MQTT_RC_USE_ANOTHER_SERVER:
+			case MQTT_RC_SERVER_MOVED:
+			case MQTT_RC_SHARED_SUBS_NOT_SUPPORTED:
+			case MQTT_RC_CONNECTION_RATE_EXCEEDED:
+			case MQTT_RC_MAXIMUM_CONNECT_TIME:
+			case MQTT_RC_SUBSCRIPTION_IDS_NOT_SUPPORTED:
+			case MQTT_RC_WILDCARD_SUBS_NOT_SUPPORTED:
+				return MOSQ_ERR_PROTOCOL;
+			default:
+				return MOSQ_ERR_MALFORMED_PACKET;
 		}
 
 		if(context->in_packet.remaining_length > 1){
@@ -72,7 +108,7 @@ int handle__disconnect(struct mosquitto *context)
 		return MOSQ_ERR_PROTOCOL;
 	}
 	log__printf(NULL, MOSQ_LOG_DEBUG, "Received DISCONNECT from %s", context->id);
-	if(reason_code == MQTT_RC_DISCONNECT_WITH_WILL_MSG){
+	if(reason_code != MQTT_RC_SUCCESS){
 		mosquitto__set_state(context, mosq_cs_disconnect_with_will);
 	}else{
 		will__clear(context);
