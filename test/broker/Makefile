@@ -222,6 +222,7 @@ endif
 
 11 :
 	./11-message-expiry.py
+	./11-persist-outgoing-reconnect.py
 	./11-persistence-autosave-changes.py
 	./11-persistent-subscription-no-local.py
 	./11-persistent-subscription.py

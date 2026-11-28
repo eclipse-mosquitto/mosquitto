@@ -283,7 +283,7 @@ static int retain__process(struct mosquitto__retainhier *branch, struct mosquitt
 	}else{
 		mid = 0;
 	}
-	return db__message_insert_outgoing(context, 0, mid, qos, true, retained, sub->identifier, false, true);
+	return db__message_insert_outgoing(context, 0, mid, qos, true, retained, sub->identifier, false, true, mosq_ms_invalid, false);
 }
 
 

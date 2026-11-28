@@ -555,11 +555,10 @@ int db__message_insert_incoming(struct mosquitto *context, uint64_t cmsg_id, str
 }
 
 
-int db__message_insert_outgoing(struct mosquitto *context, uint64_t cmsg_id, uint16_t mid, uint8_t qos, bool retain, struct mosquitto__base_msg *base_msg, uint32_t subscription_identifier, bool update, bool persist)
+int db__message_insert_outgoing(struct mosquitto *context, uint64_t cmsg_id, uint16_t mid, uint8_t qos, bool retain, struct mosquitto__base_msg *base_msg, uint32_t subscription_identifier, bool update, bool persist, enum mosquitto_msg_state state, bool dup)
 {
 	struct mosquitto__client_msg *client_msg;
 	struct mosquitto_msg_data *msg_data;
-	enum mosquitto_msg_state state = mosq_ms_invalid;
 	int rc = 0;
 	char **dest_ids;
 
@@ -610,7 +609,8 @@ int db__message_insert_outgoing(struct mosquitto *context, uint64_t cmsg_id, uin
 		}
 	}
 
-	if(net__is_connected(context)){
+	/* Preserve the handshake state when restoring persistent messages. */
+	if(state == mosq_ms_invalid && net__is_connected(context)){
 		if(db__ready_for_flight(context, mosq_md_out, qos)){
 			switch(qos){
 				case 0:
@@ -637,7 +637,7 @@ int db__message_insert_outgoing(struct mosquitto *context, uint64_t cmsg_id, uin
 			metrics__int_inc(mosq_counter_mqtt_publish_dropped, 1);
 			return 2;
 		}
-	}else{
+	}else if(state == mosq_ms_invalid){
 		if(db__ready_for_queue(context, qos, msg_data)){
 			state = mosq_ms_queued;
 		}else{
@@ -675,7 +675,7 @@ int db__message_insert_outgoing(struct mosquitto *context, uint64_t cmsg_id, uin
 	client_msg->data.mid = mid;
 	client_msg->data.direction = mosq_md_out;
 	client_msg->data.state = (uint8_t)state;
-	client_msg->data.dup = false;
+	client_msg->data.dup = dup;
 	if(qos > context->max_qos){
 		client_msg->data.qos = context->max_qos;
 	}else{

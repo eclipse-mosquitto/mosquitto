@@ -84,6 +84,7 @@ def do_test(
                 mid=mid,
                 proto_ver=proto_ver,
                 properties=will_properties,
+                dup=will_sent and not do_subscribe,
             )
             if will_qos > 0:
                 pub_ack = mqtt_packets.gen_puback(mid=1, proto_ver=proto_ver)

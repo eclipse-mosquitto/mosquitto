@@ -661,7 +661,8 @@ BROKER_EXPORT int mosquitto_persist_client_msg_add(struct mosquitto_client_msg *
 		}
 		return db__message_insert_outgoing(context, client_msg->cmsg_id, client_msg->mid,
 				client_msg->qos, client_msg->retain,
-				base_msg, client_msg->subscription_identifier, false, false);
+				base_msg, client_msg->subscription_identifier, false, false,
+				client_msg->state, client_msg->dup);
 	}else if(client_msg->direction == mosq_md_in){
 		return db__message_insert_incoming(context, client_msg->cmsg_id, base_msg, false);
 	}else{

@@ -103,7 +103,7 @@ static int single_publish(struct mosquitto *context, struct mosquitto__message_v
 	}else{
 		mid = 0;
 	}
-	return db__message_insert_outgoing(context, 0, mid, (uint8_t)pub_msg->qos, 0, base_msg, 0, true, true);
+	return db__message_insert_outgoing(context, 0, mid, (uint8_t)pub_msg->qos, 0, base_msg, 0, true, true, mosq_ms_invalid, false);
 }
 
 
