@@ -150,7 +150,7 @@ void json_add_client_msg(struct P_client_msg *chunk)
 	cJSON_AddItemToArray(j_client_msgs, j_client_msg);
 
 	cJSON_AddStringToObject(j_client_msg, "clientid", chunk->clientid);
-	cJSON_AddNumberToObject(j_client_msg, "storeid", chunk->subscription_identifier);
+	cJSON_AddUIntToObject(j_client_msg, "storeid", chunk->F.store_id);
 	cJSON_AddNumberToObject(j_client_msg, "mid", chunk->F.mid);
 	cJSON_AddNumberToObject(j_client_msg, "qos", chunk->F.qos);
 	cJSON_AddNumberToObject(j_client_msg, "state", chunk->F.state);
