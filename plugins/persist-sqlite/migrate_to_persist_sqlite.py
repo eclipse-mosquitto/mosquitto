@@ -190,7 +190,7 @@ class SQLite3Persistence:
             [
                 (
                     client["clientid"],
-                    client["username"],
+                    client.get("username"),
                     0,  # connection_time
                     0,  # will_delay_time
                     client["session-expiry-time"],
@@ -244,7 +244,7 @@ class SQLite3Persistence:
                     payload if "payload" in base_msg else None,
                     base_msg["clientid"] if "clientid" in base_msg else None,
                     base_msg["username"] if "username" in base_msg else None,
-                    len(payload) if "username" in base_msg else 0,
+                    len(payload) if payload is not None else 0,
                     base_msg["source-mid"],
                     base_msg["source-port"],
                     base_msg["qos"],

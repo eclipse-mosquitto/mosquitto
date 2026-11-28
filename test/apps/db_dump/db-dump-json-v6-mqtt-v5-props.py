@@ -87,7 +87,7 @@ json_expected = {
 
     "client-messages": [{
         "clientid": "clientid",
-        "storeid": 42,
+        "storeid": 273732462748327,
         "mid": 1,
         "qos": 1,
         "state": 11,
