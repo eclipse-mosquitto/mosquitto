@@ -47,6 +47,9 @@ if(WITH_STATIC_LIBRARIES)
 		"${mosquitto_SOURCE_DIR}/include"
 		"${mosquitto_SOURCE_DIR}/lib"
 		"${mosquitto_SOURCE_DIR}/lib/cpp"
+		"${mosquitto_SOURCE_DIR}/common"
+		"${mosquitto_SOURCE_DIR}/libcommon"
+		"${mosquitto_SOURCE_DIR}/deps/picohttpparser"
 	)
 
 	target_link_libraries(mosquittopp_static PRIVATE ${LIBRARIES})
