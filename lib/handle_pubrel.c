@@ -127,6 +127,12 @@ int handle__pubrel(struct mosquitto *mosq)
 	if(rc){
 		return rc;
 	}
+	/* PUBCOMP returns a receive slot before another queued message starts. */
+	rc = db__message_write_queued_in(mosq);
+	if(rc){
+		return rc;
+	}
+
 #else
 	log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s received PUBREL (Mid: %d)", SAFE_PRINT(mosq->id), mid);
 

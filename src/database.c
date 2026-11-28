@@ -1257,18 +1257,6 @@ int db__message_release_incoming(struct mosquitto *context, uint16_t mid)
 		}
 	}
 
-	DL_FOREACH_SAFE(context->msgs_in.queued, client_msg, tmp){
-		if(db__ready_for_flight(context, mosq_md_in, client_msg->data.qos)){
-			break;
-		}
-
-		if(client_msg->data.qos == 2){
-			send__pubrec(context, client_msg->data.mid, 0, NULL);
-			client_msg->data.state = mosq_ms_wait_for_pubrel;
-			db__message_dequeue_first(context, &context->msgs_in);
-			plugin_persist__handle_client_msg_update(context, client_msg);
-		}
-	}
 	if(deleted){
 		return MOSQ_ERR_SUCCESS;
 	}else{
