@@ -1,7 +1,3 @@
-if(WITH_LIB_CPP)
-	add_subdirectory(cpp)
-endif()
-
 set(C_SRC
 	actions_publish.c
 	actions_subscribe.c
@@ -157,4 +153,10 @@ if(WITH_STATIC_LIBRARIES)
 	custom_install(TARGETS libmosquitto_static
 		ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
 	)
+endif()
+
+if(WITH_LIB_CPP)
+	# The static C++ library also compiles C_SRC from its own directory.
+	list(TRANSFORM C_SRC PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
+	add_subdirectory(cpp)
 endif()
