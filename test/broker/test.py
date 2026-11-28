@@ -64,6 +64,7 @@ tests = [
     (1, './03-publish-qos1-retain-disabled.py'),
     #(1, './03-publish-qos2-max-inflight-exceeded.py'),
     (1, './03-publish-qos2-max-inflight.py'),
+    (1, './03-publish-qos2-restored-quota.py'),
     (1, './03-publish-qos2-reuse-mid.py'),
 
     (1, './04-retain-check-source-persist.py'),
