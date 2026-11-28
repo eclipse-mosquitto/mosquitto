@@ -240,6 +240,7 @@ endif
 13 :
 ifneq ($(WITH_WEBSOCKETS),no)
 	./13-websocket-bad-origin.py
+	./13-websocket-fragment-reply.py
 endif
 
 14 :

@@ -48,7 +48,8 @@ void ws__prepare_packet(struct mosquitto *mosq, struct mosquitto__packet *packet
 
 	packet->next = NULL;
 
-	if(mosq->wsd.opcode == UINT8_MAX){
+	/* Only WebSocket control replies inherit the incoming frame opcode. */
+	if(packet != mosq->wsd.out_packet || mosq->wsd.opcode == UINT8_MAX){
 		opcode = WS_BINARY;
 	}else if(mosq->wsd.opcode == WS_PING){
 		opcode = WS_PONG;
