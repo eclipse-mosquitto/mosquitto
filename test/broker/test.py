@@ -125,6 +125,7 @@ tests = [
     (1, './07-will-takeover.py'),
 
     (2, './08-ssl-bridge.py'),
+    (2, './08-ssl-bridge-delayed-handshake.py'),
     (1, './08-ssl-connect-cert-auth-crl.py'),
     (1, './08-ssl-connect-cert-auth-expired.py'),
     (1, './08-ssl-connect-cert-auth-expired-allowed.py'),
