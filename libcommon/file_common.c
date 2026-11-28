@@ -212,7 +212,7 @@ FILE *mosquitto_fopen(const char *path, const char *mode, bool restrict_read)
 		if(statbuf.st_mode & S_IRWXO){
 			libcommon_printf(
 					"Warning: File %s has world readable permissions. Future versions will refuse to load this file.\n"
-					"To fix this, use `chmod 0700 %s`.\n",
+					"To fix this, use `chmod o-rwx %s`.\n",
 					path, path);
 #if 0
 			return NULL;
