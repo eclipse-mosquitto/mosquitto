@@ -1004,12 +1004,22 @@ int net__socket_connect(struct mosquitto *mosq, const char *host, uint16_t port,
 #ifdef WITH_TLS
 
 
-static void net__handle_ssl(struct mosquitto *mosq, int ret)
+static void net__handle_ssl(struct mosquitto *mosq, int ret, bool writing)
 {
 	int err;
+#ifndef WITH_BROKER
+	UNUSED(writing);
+#endif
 
 	err = SSL_get_error(mosq->ssl, ret);
 	if(err == SSL_ERROR_WANT_READ){
+#ifdef WITH_BROKER
+		if(writing){
+			/* Retry this write on incoming TLS data, not socket writability. */
+			mosq->want_write = true;
+			mux__remove_out(mosq);
+		}
+#endif
 		errno = EAGAIN;
 	}else if(err == SSL_ERROR_WANT_WRITE){
 #ifdef WITH_BROKER
@@ -1043,7 +1053,7 @@ ssize_t net__read(struct mosquitto *mosq, void *buf, size_t count)
 		ERR_clear_error();
 		ret = SSL_read(mosq->ssl, buf, (int)count);
 		if(ret <= 0){
-			net__handle_ssl(mosq, ret);
+			net__handle_ssl(mosq, ret, false);
 		}
 		return (ssize_t )ret;
 	}else
@@ -1074,7 +1084,7 @@ ssize_t net__write(struct mosquitto *mosq, const void *buf, size_t count)
 		mosq->want_write = false;
 		ret = SSL_write(mosq->ssl, buf, (int)count);
 		if(ret < 0){
-			net__handle_ssl(mosq, ret);
+			net__handle_ssl(mosq, ret, true);
 		}
 		return (ssize_t )ret;
 	}else
