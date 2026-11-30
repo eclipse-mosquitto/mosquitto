@@ -257,6 +257,16 @@ static int create_tables(struct mosquitto_sqlite *ms)
 		}
 		/* 1.1.x  is the current DB-Schema version */
 		if(db_schema_version[1] == 1){
+			/* Older databases may have no client message IDs. Establish stable
+			 * IDs in original insertion order before rowids can be reordered.
+			 * Renumber only affected clients to avoid collisions with existing IDs. */
+			rc = sqlite3_exec(ms->db,
+					"UPDATE client_msgs SET cmsg_id=rowid WHERE client_id IN "
+					"(SELECT client_id FROM client_msgs WHERE cmsg_id IS NULL OR cmsg_id=0)",
+					NULL, NULL, NULL);
+			if(rc){
+				goto fail;
+			}
 			return 0;
 		}
 	}
@@ -357,7 +367,16 @@ static int prepare_statements(struct mosquitto_sqlite *ms)
 
 
 	rc = sqlite3_prepare_v3(ms->db,
-			"UPDATE client_msgs SET state=?,dup=? WHERE client_id=? AND store_id=?",
+			/* Keep rowid order consistent with the in-flight list when a queued
+			 * outgoing message is promoted. State 11 is the persisted queued state.
+			 * Do not change the order on retransmission or subsequent QoS updates. */
+			"UPDATE client_msgs SET rowid=CASE "
+			"WHEN direction=1 AND state=11 AND ?1!=11 "
+			"THEN (SELECT max(rowid)+1 FROM client_msgs) ELSE rowid END, "
+			"state=?1,dup=?2 "
+			"WHERE rowid=(SELECT rowid FROM client_msgs "
+			"WHERE client_id=?3 AND store_id=?4 AND direction=?5 AND mid=?6 "
+			"AND cmsg_id=?7 ORDER BY rowid LIMIT 1)",
 			-1, SQLITE_PREPARE_PERSISTENT,
 			&ms->client_msg_update_stmt, NULL);
 	if(rc){

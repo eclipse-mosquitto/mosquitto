@@ -311,6 +311,9 @@ struct mosquitto {
 	struct gaicb *adns; /* For getaddrinfo_a */
 #endif
 	uint64_t last_cmsg_id;
+#ifdef WITH_BROKER
+	uint64_t last_restored_outgoing_cmsg_id;
+#endif
 #if defined(WITH_WEBSOCKETS) && WITH_WEBSOCKETS == WS_IS_BUILTIN
 	struct ws_data wsd;
 #endif

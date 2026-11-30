@@ -82,6 +82,9 @@ int persist_sqlite__client_msg_update_cb(int event, void *event_data, void *user
 			&& sqlite3_bind_int(ms->client_msg_update_stmt, 2, ed->data.dup) == SQLITE_OK
 			&& sqlite3_bind_text(ms->client_msg_update_stmt, 3, ed->data.clientid, (int)strlen(ed->data.clientid), SQLITE_STATIC) == SQLITE_OK
 			&& sqlite3_bind_int64(ms->client_msg_update_stmt, 4, (int64_t)ed->data.store_id) == SQLITE_OK
+			&& sqlite3_bind_int(ms->client_msg_update_stmt, 5, ed->data.direction) == SQLITE_OK
+			&& sqlite3_bind_int(ms->client_msg_update_stmt, 6, ed->data.mid) == SQLITE_OK
+			&& sqlite3_bind_int64(ms->client_msg_update_stmt, 7, (int64_t)ed->data.cmsg_id) == SQLITE_OK
 			){
 
 		ms->event_count++;

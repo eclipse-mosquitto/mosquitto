@@ -8,7 +8,7 @@ persist_help = persist_module()
 
 port, _ = mosq_test.get_port(2)
 conf_file = os.path.basename(__file__).replace('.py', '.conf')
-persist_help.write_config(conf_file, port)
+persist_help.write_config(conf_file, port, {"max_inflight_messages": 1})
 
 rc = 1
 
@@ -71,17 +71,39 @@ try:
 
     persist_help.check_counts(port, clients=1, client_msgs_out=2, base_msgs=2, subscriptions=3)
 
+    # Simulate a database with legacy missing cmsg IDs and modern rows.
+    with persist_help.get_connection(port, readonly=False) as con:
+        con.execute("UPDATE client_msgs SET cmsg_id=NULL WHERE mid=1")
+        con.commit()
+
     # Restart broker
     broker = mosq_test.start_broker(filename=os.path.basename(__file__), use_conf=True, port=port)
 
     # Connect client again, it should have a session
     sock = mosq_test.do_client_connect(connect_packet, connack_packet2, timeout=5, port=port)
 
-    # Does the client get the messages
-    mosq_test.do_receive_send(sock, publish_packet1, puback_packet, "publish 1")
+    # The first queued message becomes in-flight while the second remains queued.
+    # After restart, retransmission order must not reset the MID allocator.
+    mosq_test.expect_packet(sock, "first delivery", publish_packet1)
+    mosq_test.do_ping(sock)
+    (broker_terminate_rc, stde) = mosq_test.terminate_broker(broker)
+    broker = None
+    sock.close()
+
+    broker = mosq_test.start_broker(filename=os.path.basename(__file__), use_conf=True, port=port)
+    sock = mosq_test.do_client_connect(connect_packet, connack_packet2, timeout=5, port=port)
+    publish_packet1_dup = mqtt_packets.gen_publish(topic=topic1, qos=1, payload="message", mid=1, proto_ver=proto_ver, dup=True)
+    mosq_test.do_receive_send(sock, publish_packet1_dup, puback_packet, "restored publish 1")
     mosq_test.do_receive_send(sock, publish_packet2, pubrec_packet, "publish 2")
     mosq_test.do_receive_send(sock, pubrel_packet, pubcomp_packet, "pubrel 2")
-    # Send ping and wait for the PINGRESP to make sure the broker has processed all sent pubcomp
+    # Both original MIDs have been used; the next allocation must be 3,
+    # even if MID 1 was restored after MID 2 in transmission order.
+    mosq_test.do_ping(sock)
+    helper = mosq_test.do_client_connect(connect_packet_helper, connack_packet1, timeout=5, port=port)
+    mosq_test.do_send_receive(helper, publish_packet1, puback_packet, "puback helper")
+    helper.close()
+    publish_packet3 = mqtt_packets.gen_publish(topic=topic1, qos=1, payload="message", mid=3, proto_ver=proto_ver)
+    mosq_test.do_receive_send(sock, publish_packet3, mqtt_packets.gen_puback(3, proto_ver=proto_ver), "next allocated MID")
     mosq_test.do_ping(sock)
     sock.close()
 
@@ -89,10 +111,10 @@ try:
     sock = mosq_test.do_client_connect(connect_packet, connack_packet2, timeout=5, port=port)
     # If there are messages, the ping will fail
     mosq_test.do_ping(sock)
+    sock.close()
 
     (broker_terminate_rc, stde) = mosq_test.terminate_broker(broker)
     broker = None
-
     persist_help.check_counts(port, clients=1, subscriptions=3)
 
     rc = broker_terminate_rc
