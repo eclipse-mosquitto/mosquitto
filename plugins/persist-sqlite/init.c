@@ -383,6 +383,20 @@ static int prepare_statements(struct mosquitto_sqlite *ms)
 		goto fail;
 	}
 
+	/* A state-only update must not write rowid: SQLite otherwise maintains
+	 * every rowid-dependent index, even when the value is unchanged. */
+	rc = sqlite3_prepare_v3(ms->db,
+			"UPDATE client_msgs SET state=?1,dup=?2 "
+			"WHERE rowid=(SELECT rowid FROM client_msgs "
+			"WHERE client_id=?3 AND store_id=?4 AND direction=?5 AND mid=?6 "
+			"AND cmsg_id=?7 ORDER BY rowid LIMIT 1) "
+			"AND (direction!=1 OR state!=11 OR ?1=11)",
+			-1, SQLITE_PREPARE_PERSISTENT,
+			&ms->client_msg_update_state_stmt, NULL);
+	if(rc){
+		goto fail;
+	}
+
 	rc = sqlite3_prepare_v3(ms->db,
 			"DELETE FROM client_msgs WHERE client_id=? AND direction=?",
 			-1, SQLITE_PREPARE_PERSISTENT,
@@ -555,6 +569,7 @@ void persist_sqlite__cleanup(struct mosquitto_sqlite *ms)
 	sqlite3_finalize(ms->client_msg_add_stmt);
 	sqlite3_finalize(ms->client_msg_remove_stmt);
 	sqlite3_finalize(ms->client_msg_update_stmt);
+	sqlite3_finalize(ms->client_msg_update_state_stmt);
 	sqlite3_finalize(ms->client_msg_clear_stmt);
 	sqlite3_finalize(ms->client_msg_clear_all_stmt);
 	sqlite3_finalize(ms->base_msg_add_stmt);

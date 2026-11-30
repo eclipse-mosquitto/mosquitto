@@ -70,33 +70,52 @@ int persist_sqlite__client_msg_remove_cb(int event, void *event_data, void *user
 }
 
 
-int persist_sqlite__client_msg_update_cb(int event, void *event_data, void *userdata)
+static int client_msg_update(sqlite3_stmt *stmt, const struct mosquitto_client_msg *msg)
 {
-	struct mosquitto_evt_persist_client_msg *ed = event_data;
-	struct mosquitto_sqlite *ms = userdata;
 	int rc = MOSQ_ERR_UNKNOWN;
 
-	UNUSED(event);
-
-	if(sqlite3_bind_int(ms->client_msg_update_stmt, 1, ed->data.state) == SQLITE_OK
-			&& sqlite3_bind_int(ms->client_msg_update_stmt, 2, ed->data.dup) == SQLITE_OK
-			&& sqlite3_bind_text(ms->client_msg_update_stmt, 3, ed->data.clientid, (int)strlen(ed->data.clientid), SQLITE_STATIC) == SQLITE_OK
-			&& sqlite3_bind_int64(ms->client_msg_update_stmt, 4, (int64_t)ed->data.store_id) == SQLITE_OK
-			&& sqlite3_bind_int(ms->client_msg_update_stmt, 5, ed->data.direction) == SQLITE_OK
-			&& sqlite3_bind_int(ms->client_msg_update_stmt, 6, ed->data.mid) == SQLITE_OK
-			&& sqlite3_bind_int64(ms->client_msg_update_stmt, 7, (int64_t)ed->data.cmsg_id) == SQLITE_OK
+	if(sqlite3_bind_int(stmt, 1, msg->state) == SQLITE_OK
+			&& sqlite3_bind_int(stmt, 2, msg->dup) == SQLITE_OK
+			&& sqlite3_bind_text(stmt, 3, msg->clientid, (int)strlen(msg->clientid), SQLITE_STATIC) == SQLITE_OK
+			&& sqlite3_bind_int64(stmt, 4, (int64_t)msg->store_id) == SQLITE_OK
+			&& sqlite3_bind_int(stmt, 5, msg->direction) == SQLITE_OK
+			&& sqlite3_bind_int(stmt, 6, msg->mid) == SQLITE_OK
+			&& sqlite3_bind_int64(stmt, 7, (int64_t)msg->cmsg_id) == SQLITE_OK
 			){
 
-		ms->event_count++;
-		rc = sqlite3_step(ms->client_msg_update_stmt);
+		rc = sqlite3_step(stmt);
 		if(rc == SQLITE_DONE){
 			rc = MOSQ_ERR_SUCCESS;
 		}else{
 			rc = MOSQ_ERR_UNKNOWN;
 		}
 	}
-	sqlite3_reset(ms->client_msg_update_stmt);
+	sqlite3_reset(stmt);
 
+	return rc;
+}
+
+
+int persist_sqlite__client_msg_update_cb(int event, void *event_data, void *userdata)
+{
+	struct mosquitto_evt_persist_client_msg *ed = event_data;
+	struct mosquitto_sqlite *ms = userdata;
+	int rc;
+
+	UNUSED(event);
+	ms->event_count++;
+
+	/* Persisted outgoing publish states 1, 2 and 4 can represent a
+	 * promotion. Other state transitions usually only change state/DUP. */
+	if(ed->data.direction == 1 && (ed->data.state == 1
+			|| ed->data.state == 2 || ed->data.state == 4)){
+		return client_msg_update(ms->client_msg_update_stmt, &ed->data);
+	}
+	rc = client_msg_update(ms->client_msg_update_state_stmt, &ed->data);
+	if(rc == MOSQ_ERR_SUCCESS && sqlite3_changes(ms->db) == 0){
+		/* A queued row (or missing row): use the original promotion path. */
+		rc = client_msg_update(ms->client_msg_update_stmt, &ed->data);
+	}
 	return rc;
 }
 
