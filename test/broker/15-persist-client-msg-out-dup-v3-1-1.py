@@ -87,6 +87,30 @@ try:
     # Check client msg
     persist_help.check_client_msg(port, client_id, 1, store_id, 1, persist_help.dir_out, 1, qos, 0, persist_help.ms_wait_for_pubrec)
 
+    # Restart with an unacknowledged PUBLISH: the original MID and DUP
+    # must be preserved. Then restart again at the PUBREL stage.
+    sock.close()
+    broker = mosq_test.start_broker(filename=os.path.basename(__file__), use_conf=True, port=port)
+    sock = mosq_test.do_client_connect(connect1_packet, connack1_packet2, timeout=5, port=port)
+    mosq_test.expect_packet(sock, "restored duplicate publish", publish_packet_r2)
+    mosq_test.do_send_receive(sock, mqtt_packets.gen_pubrec(mid, proto_ver=proto_ver),
+                             mqtt_packets.gen_pubrel(mid, proto_ver=proto_ver), "subscriber pubrel")
+    mosq_test.do_ping(sock)
+    (broker_terminate_rc, stde) = mosq_test.terminate_broker(broker)
+    broker = None
+    sock.close()
+    persist_help.check_client_msg(port, client_id, 1, store_id, 1, persist_help.dir_out, 1, qos, 0, persist_help.ms_wait_for_pubcomp)
+
+    broker = mosq_test.start_broker(filename=os.path.basename(__file__), use_conf=True, port=port)
+    sock = mosq_test.do_client_connect(connect1_packet, connack1_packet2, timeout=5, port=port)
+    mosq_test.do_receive_send(sock, mqtt_packets.gen_pubrel(mid, proto_ver=proto_ver),
+                             mqtt_packets.gen_pubcomp(mid, proto_ver=proto_ver), "restored pubrel")
+    mosq_test.do_ping(sock)
+    sock.close()
+    (broker_terminate_rc, stde) = mosq_test.terminate_broker(broker)
+    broker = None
+    persist_help.check_counts(port, clients=1, subscriptions=1)
+
     rc = broker_terminate_rc
 finally:
     if broker is not None:
