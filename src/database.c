@@ -20,12 +20,83 @@ Contributors:
 
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #include <utlist.h>
 
 #include "mosquitto_broker_internal.h"
 #include "send_mosq.h"
 #include "sys_tree.h"
 #include "util_mosq.h"
+
+
+/* Index only the eligible prefix, leaving the original FIFO list intact.
+ * Entries are allocated only for subscribers using message priority. */
+struct priority_entry {
+	struct mosquitto__client_msg *msg;
+	struct priority_entry *next;
+};
+
+struct priority_bucket {
+	struct priority_entry *head;
+	struct priority_entry *tail;
+};
+
+struct mosquitto__priority_index {
+	struct priority_bucket buckets[UINT8_MAX + 1];
+	struct mosquitto__client_msg *unindexed;
+	int highest;
+};
+
+
+static void db__message_priority_index_clear(struct mosquitto_msg_data *msg_data)
+{
+	struct mosquitto__priority_index *index = msg_data->priority_index;
+	struct priority_entry *entry, *next;
+
+	if(!index){
+		return;
+	}
+	for(int i=0; i<=UINT8_MAX; i++){
+		for(entry = index->buckets[i].head; entry; entry = next){
+			next = entry->next;
+			mosquitto_free(entry);
+		}
+	}
+	mosquitto_FREE(msg_data->priority_index);
+}
+
+
+/* Called before unlinking a queued message. Normal scheduler removals are O(1)
+ * with a bounded search of the priority levels. Other removals (e.g. expiry or
+ * ACL changes) invalidate the index, including removal of an ordering barrier. */
+static void db__message_priority_index_remove(struct mosquitto_msg_data *msg_data,
+		struct mosquitto__client_msg *client_msg)
+{
+	struct mosquitto__priority_index *index = msg_data->priority_index;
+	struct priority_bucket *bucket;
+	struct priority_entry *entry;
+
+	if(!index){
+		return;
+	}
+	if(index->highest < 0 || index->buckets[index->highest].head->msg != client_msg){
+		db__message_priority_index_clear(msg_data);
+		return;
+	}
+	bucket = &index->buckets[index->highest];
+	entry = bucket->head;
+	bucket->head = entry->next;
+	mosquitto_free(entry);
+	if(!bucket->head){
+		bucket->tail = NULL;
+		while(index->highest >= 0 && !index->buckets[index->highest].head){
+			index->highest--;
+		}
+	}
+	if(msg_data->queued == client_msg && !client_msg->next){
+		db__message_priority_index_clear(msg_data);
+	}
+}
 
 
 /**
@@ -137,6 +208,38 @@ bool db__ready_for_queue(struct mosquitto *context, int qos, struct mosquitto_ms
 }
 
 
+/* Allocate the exact 16-bit MID bitmap only for larger outgoing windows.
+ * Small windows retain the existing allocation-free linear lookup. */
+#define INFLIGHT_MID_INDEX_THRESHOLD 32
+#define INFLIGHT_MID_INDEX_BYTES ((UINT16_MAX + 1U) / 8U)
+
+
+static bool db__inflight_mid_index_contains(const uint8_t *index, uint16_t mid)
+{
+	return (index[mid >> 3] & (1U << (mid & 7U))) != 0;
+}
+
+
+static void db__inflight_mid_index_add(struct mosquitto_msg_data *msg_data, uint16_t mid)
+{
+	/* A restored or otherwise inconsistent list may contain duplicates.
+	 * Never use a single-bit index if it cannot represent multiplicity. */
+	if(db__inflight_mid_index_contains(msg_data->inflight_mid_index, mid)){
+		mosquitto_FREE(msg_data->inflight_mid_index);
+		msg_data->inflight_mid_index_unavailable = true;
+	}else{
+		msg_data->inflight_mid_index[mid >> 3] |= (uint8_t)(1U << (mid & 7U));
+	}
+}
+
+
+static void db__inflight_mid_index_clear(struct mosquitto_msg_data *msg_data)
+{
+	mosquitto_FREE(msg_data->inflight_mid_index);
+	msg_data->inflight_mid_index_unavailable = false;
+}
+
+
 void db__msg_add_to_inflight_stats(struct mosquitto_msg_data *msg_data, struct mosquitto__client_msg *client_msg)
 {
 	msg_data->inflight_count++;
@@ -144,6 +247,9 @@ void db__msg_add_to_inflight_stats(struct mosquitto_msg_data *msg_data, struct m
 	if(client_msg->data.qos != 0){
 		msg_data->inflight_count12++;
 		msg_data->inflight_bytes12 += client_msg->base_msg->data.payloadlen;
+		if(msg_data->inflight_mid_index){
+			db__inflight_mid_index_add(msg_data, client_msg->data.mid);
+		}
 	}
 }
 
@@ -155,12 +261,24 @@ static void db__msg_remove_from_inflight_stats(struct mosquitto_msg_data *msg_da
 	if(client_msg->data.qos != 0){
 		msg_data->inflight_count12--;
 		msg_data->inflight_bytes12 -= client_msg->base_msg->data.payloadlen;
+		if(msg_data->inflight_mid_index){
+			uint16_t mid = client_msg->data.mid;
+			msg_data->inflight_mid_index[mid >> 3] &= (uint8_t)~(1U << (mid & 7U));
+		}
+		if(msg_data->inflight_count12 == 0
+				&& (msg_data->inflight_mid_index || msg_data->inflight_mid_index_unavailable)){
+			db__inflight_mid_index_clear(msg_data);
+		}
 	}
 }
 
 
 void db__msg_add_to_queued_stats(struct mosquitto_msg_data *msg_data, struct mosquitto__client_msg *client_msg)
 {
+	/* All queue appends pass here. Reconnect clears the index before recounting. */
+	if(msg_data->priority_index && !msg_data->priority_index->unindexed){
+		msg_data->priority_index->unindexed = client_msg;
+	}
 	msg_data->queued_count++;
 	msg_data->queued_bytes += client_msg->base_msg->data.payloadlen;
 	if(client_msg->data.qos != 0){
@@ -359,6 +477,7 @@ static void db__message_remove_queued(struct mosquitto *context, struct mosquitt
 
 	plugin_persist__handle_client_msg_delete(context, item);
 
+	db__message_priority_index_remove(msg_data, item);
 	DL_DELETE(msg_data->queued, item);
 	if(item->base_msg){
 		db__msg_remove_from_queued_stats(msg_data, item);
@@ -369,9 +488,251 @@ static void db__message_remove_queued(struct mosquitto *context, struct mosquitt
 }
 
 
+/* Return the message priority, or zero for missing, invalid or duplicate values.
+ * Do not change the stored properties: they also survive persistence/reconnect. */
+static uint8_t db__message_priority(const struct mosquitto__client_msg *client_msg)
+{
+	const mosquitto_property *p;
+	const char *value;
+	unsigned int priority = 0;
+	bool seen = false;
+
+	for(p = client_msg->base_msg->data.properties; p; p = mosquitto_property_next(p)){
+		if(mosquitto_property_identifier(p) != MQTT_PROP_USER_PROPERTY
+				|| !mosquitto_property_string_name(p)
+				|| strcmp(mosquitto_property_string_name(p), MESSAGE_PRIORITY_PROPERTY)){
+			continue;
+		}
+		if(seen){
+			return 0;
+		}
+		seen = true;
+		value = mosquitto_property_string_value(p);
+		if(!value || !*value || mosquitto_property_string_value_length(p) > 3){
+			return 0;
+		}
+		for(; *value; value++){
+			if(*value < '0' || *value > '9'){
+				return 0;
+			}
+			priority = priority * 10U + (unsigned int)(*value - '0');
+			if(priority > UINT8_MAX){
+				return 0;
+			}
+		}
+	}
+	return (uint8_t)priority;
+}
+
+
+static bool db__message_priority_eligible(const struct mosquitto__client_msg *client_msg)
+{
+	bool match = false;
+
+	/* Only queued QoS 1/2 messages on explicitly unordered topics may move. */
+	return client_msg->data.qos > 0
+		&& mosquitto_topic_matches_sub(db.config->message_priority_topic,
+				client_msg->base_msg->data.topic, &match) == MOSQ_ERR_SUCCESS
+		&& match;
+}
+
+
+static struct mosquitto__client_msg *db__message_priority_select_linear(struct mosquitto *context)
+{
+	struct mosquitto__client_msg *best = context->msgs_out.queued;
+	struct mosquitto__client_msg *item;
+	uint8_t best_priority = 0, priority;
+
+	/* Preserve FIFO at equal priority, and never cross a non-priority message.
+	 * The queue remains in arrival order for reconnects without opt-in. */
+	for(item = best; item; item = item->next){
+		if(!db__message_priority_eligible(item)){
+			break;
+		}
+		priority = db__message_priority(item);
+		if(priority > best_priority){
+			best = item;
+			best_priority = priority;
+			if(best_priority == UINT8_MAX){
+				break;
+			}
+		}
+	}
+	return best;
+}
+
+
+static struct mosquitto__client_msg *db__message_priority_select(struct mosquitto *context)
+{
+	struct mosquitto_msg_data *msg_data = &context->msgs_out;
+	struct mosquitto__priority_index *index = msg_data->priority_index;
+	struct mosquitto__client_msg *item;
+	struct priority_entry *entry;
+	struct priority_bucket *bucket;
+	uint8_t priority;
+
+	if(!index){
+		if(!msg_data->queued->next || !db__message_priority_eligible(msg_data->queued)){
+			return msg_data->queued;
+		}
+		index = mosquitto_calloc(1, sizeof(struct mosquitto__priority_index));
+		if(!index){
+			return db__message_priority_select_linear(context);
+		}
+		index->highest = -1;
+		index->unindexed = msg_data->queued;
+		msg_data->priority_index = index;
+	}
+
+	/* Extend the index only for newly appended messages, stopping at the first
+	 * ordering barrier. Appending to each bucket preserves FIFO within it. */
+	while((item = index->unindexed) != NULL && db__message_priority_eligible(item)){
+		priority = db__message_priority(item);
+		entry = mosquitto_malloc(sizeof(struct priority_entry));
+		if(!entry){
+			/* Allocation failure must not change delivery order or drop messages. */
+			db__message_priority_index_clear(msg_data);
+			return db__message_priority_select_linear(context);
+		}
+		entry->msg = item;
+		entry->next = NULL;
+		bucket = &index->buckets[priority];
+		if(bucket->tail){
+			bucket->tail->next = entry;
+		}else{
+			bucket->head = entry;
+		}
+		bucket->tail = entry;
+		if(priority > index->highest){
+			index->highest = priority;
+		}
+		index->unindexed = item->next;
+	}
+	if(index->highest < 0){
+		return msg_data->queued;
+	}
+	return index->buckets[index->highest].head->msg;
+}
+
+
+static void db__message_priority_dequeue(struct mosquitto_msg_data *msg_data, struct mosquitto__client_msg *client_msg)
+{
+	if(client_msg != msg_data->queued){
+		msg_data->priority_mid_guard = true;
+	}
+	db__message_priority_index_remove(msg_data, client_msg);
+	DL_DELETE(msg_data->queued, client_msg);
+	DL_APPEND(msg_data->inflight, client_msg);
+	if(msg_data->inflight_quota > 0){
+		msg_data->inflight_quota--;
+	}
+
+	db__msg_remove_from_queued_stats(msg_data, client_msg);
+	db__msg_add_to_inflight_stats(msg_data, client_msg);
+}
+
+
+/* Queued messages have preassigned, wrapping Packet Identifiers. Priority
+ * may bring two generations of the same identifier together. Do not change
+ * the stored identifier, or send a second message until it is released. */
+static bool db__message_mid_inflight(struct mosquitto *context, uint16_t mid)
+{
+	struct mosquitto_msg_data *msg_data = &context->msgs_out;
+	const struct mosquitto__client_msg *item;
+
+	if(msg_data->inflight_count12 == 0 || context->is_bridge || context->bridge){
+		return false;
+	}
+	if(!msg_data->inflight_mid_index && !msg_data->inflight_mid_index_unavailable
+			&& msg_data->inflight_count12 >= INFLIGHT_MID_INDEX_THRESHOLD){
+		msg_data->inflight_mid_index = mosquitto_calloc(1, INFLIGHT_MID_INDEX_BYTES);
+		if(!msg_data->inflight_mid_index){
+			/* Do not retry allocation on every packet under memory pressure. */
+			msg_data->inflight_mid_index_unavailable = true;
+		}else{
+			DL_FOREACH(msg_data->inflight, item){
+				if(item->data.qos > 0){
+					db__inflight_mid_index_add(msg_data, item->data.mid);
+					if(!msg_data->inflight_mid_index){
+						break;
+					}
+				}
+			}
+		}
+	}
+	if(msg_data->inflight_mid_index){
+		return db__inflight_mid_index_contains(msg_data->inflight_mid_index, mid);
+	}
+	DL_FOREACH(msg_data->inflight, item){
+		if(item->data.qos > 0 && item->data.mid == mid){
+			return true;
+		}
+	}
+	return false;
+}
+
+
+/* Keep the guard with the session, not the connection. A restored session
+ * has unknown delivery history; do not assume that its backlog is FIFO. */
+static bool db__message_priority_required(const struct mosquitto *context)
+{
+	return (context->message_priority_enabled || context->msgs_out.priority_mid_guard)
+		&& !context->is_bridge && !context->bridge;
+}
+
+
+static void db__fill_inflight_out_from_queue_priority(struct mosquitto *context)
+{
+	struct mosquitto__client_msg *client_msg;
+
+	while((client_msg = context->msgs_out.queued) != NULL){
+		if(!db__ready_for_flight(context, mosq_md_out, client_msg->data.qos)){
+			return;
+		}
+		if(context->message_priority_enabled && db.config->message_priority_topic){
+			client_msg = db__message_priority_select(context);
+		}
+		if(client_msg->base_msg->data.expiry_time && db.now_real_s > client_msg->base_msg->data.expiry_time){
+			db__message_remove_queued(context, &context->msgs_out, client_msg);
+			continue;
+		}
+		/* A resumed session may have priority-reordered messages in flight
+		 * even if the new connection does not request the extension. */
+		if(client_msg->data.qos > 0 && db__message_mid_inflight(context, client_msg->data.mid)){
+			return;
+		}
+		switch(client_msg->data.qos){
+			case 0:
+				client_msg->data.state = mosq_ms_publish_qos0;
+				break;
+			case 1:
+				client_msg->data.state = mosq_ms_publish_qos1;
+				break;
+			case 2:
+				client_msg->data.state = mosq_ms_publish_qos2;
+				break;
+		}
+		plugin_persist__handle_client_msg_update(context, client_msg);
+		if(client_msg == context->msgs_out.queued && !context->msgs_out.priority_index){
+			db__message_dequeue_first(context, &context->msgs_out);
+		}else{
+			db__message_priority_dequeue(&context->msgs_out, client_msg);
+		}
+	}
+}
+
+
 static void db__fill_inflight_out_from_queue(struct mosquitto *context)
 {
 	struct mosquitto__client_msg *client_msg, *tmp;
+
+	if(context->msgs_out.priority_mid_guard && !context->msgs_out.queued && !context->msgs_out.inflight){
+		context->msgs_out.priority_mid_guard = false;
+	}
+	if(db__message_priority_required(context)){
+		db__fill_inflight_out_from_queue_priority(context);
+		return;
+	}
 
 	DL_FOREACH_SAFE(context->msgs_out.queued, client_msg, tmp){
 		if(!db__ready_for_flight(context, mosq_md_out, client_msg->data.qos)){
@@ -555,6 +916,23 @@ int db__message_insert_incoming(struct mosquitto *context, uint64_t cmsg_id, str
 }
 
 
+static bool db__message_priority_ready_for_direct(struct mosquitto *context, uint16_t mid, uint8_t qos)
+{
+	struct mosquitto__client_msg *head = context->msgs_out.queued;
+
+	if(qos == 0){
+		return true;
+	}
+	/* Do not bypass a priority backlog or a FIFO head waiting for its
+	 * Packet Identifier, even if a send quota slot is still available. */
+	if(head && (context->message_priority_enabled
+			|| (head->data.qos > 0 && db__message_mid_inflight(context, head->data.mid)))){
+		return false;
+	}
+	return !db__message_mid_inflight(context, mid);
+}
+
+
 int db__message_insert_outgoing(struct mosquitto *context, uint64_t cmsg_id, uint16_t mid, uint8_t qos, bool retain, struct mosquitto__base_msg *base_msg, uint32_t subscription_identifier, bool update, bool persist)
 {
 	struct mosquitto__client_msg *client_msg;
@@ -611,7 +989,8 @@ int db__message_insert_outgoing(struct mosquitto *context, uint64_t cmsg_id, uin
 	}
 
 	if(net__is_connected(context)){
-		if(db__ready_for_flight(context, mosq_md_out, qos)){
+		if(db__ready_for_flight(context, mosq_md_out, qos)
+				&& (!db__message_priority_required(context) || db__message_priority_ready_for_direct(context, mid, qos))){
 			switch(qos){
 				case 0:
 					state = mosq_ms_publish_qos0;
@@ -820,6 +1199,9 @@ int db__messages_delete_outgoing(struct mosquitto *context)
 		return MOSQ_ERR_INVAL;
 	}
 
+	db__message_priority_index_clear(&context->msgs_out);
+	db__inflight_mid_index_clear(&context->msgs_out);
+	context->msgs_out.priority_mid_guard = false;
 	db__messages_delete_list(&context->msgs_out.inflight);
 	db__messages_delete_list(&context->msgs_out.queued);
 	context->msgs_out.inflight_bytes = 0;
@@ -1072,6 +1454,9 @@ static int db__message_reconnect_reset_outgoing(struct mosquitto *context)
 {
 	struct mosquitto__client_msg *client_msg, *tmp;
 
+	/* Session transfer preserves the FIFO list, not the negotiated index. */
+	db__message_priority_index_clear(&context->msgs_out);
+	db__inflight_mid_index_clear(&context->msgs_out);
 	context->msgs_out.inflight_bytes = 0;
 	context->msgs_out.inflight_bytes12 = 0;
 	context->msgs_out.inflight_count = 0;
@@ -1334,6 +1719,9 @@ static void db__client_messages_check_acl(struct mosquitto *context, struct mosq
 				base_msg->data.qos, base_msg->data.retain,
 				base_msg->data.properties, access) != MOSQ_ERR_SUCCESS){
 
+			if(head == &msg_data->queued){
+				db__message_priority_index_remove(msg_data, client_msg);
+			}
 			DL_DELETE((*head), client_msg);
 			decrement_stats_fn(msg_data, client_msg);
 			plugin_persist__handle_client_msg_delete(context, client_msg);

@@ -60,6 +60,7 @@ typedef unsigned long long uint64_t;
 #  endif
 #  include "uthash.h"
 struct mosquitto__client_msg;
+struct mosquitto__priority_index;
 #endif
 
 #if defined(WITH_WEBSOCKETS) && WITH_WEBSOCKETS == WS_IS_LWS
@@ -235,6 +236,10 @@ struct mosquitto_msg_data {
 #ifdef WITH_BROKER
 	struct mosquitto__client_msg *inflight;
 	struct mosquitto__client_msg *queued;
+	struct mosquitto__priority_index *priority_index;
+	uint8_t *inflight_mid_index;
+	bool inflight_mid_index_unavailable;
+	bool priority_mid_guard;
 	long inflight_bytes;
 	long inflight_bytes12;
 	int inflight_count;
@@ -389,6 +394,7 @@ struct mosquitto {
 	bool is_dropping;
 	bool is_bridge;
 	bool is_persisted;
+	bool message_priority_enabled;
 	struct mosquitto__bridge *bridge;
 	struct mosquitto_msg_data msgs_in;
 	struct mosquitto_msg_data msgs_out;

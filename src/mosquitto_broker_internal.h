@@ -67,6 +67,12 @@ Contributors:
 
 #define CMD_PORT_LIMIT 10
 
+/* Experimental MQTT 5 extension, carried using standard User Properties.
+ * These are not MQTT property identifiers assigned by OASIS. */
+#define MESSAGE_PRIORITY_CAPABILITY "x-mqtt-message-priority"
+#define MESSAGE_PRIORITY_VERSION "1"
+#define MESSAGE_PRIORITY_PROPERTY "x-mqtt-priority"
+
 typedef uint64_t dbid_t;
 
 typedef int (*FUNC_plugin_init_v5)(mosquitto_plugin_id_t *, void **, struct mosquitto_opt *, int);
@@ -348,6 +354,7 @@ struct mosquitto__config {
 	int max_queued_messages;
 	uint32_t max_packet_size;
 	uint32_t message_size_limit;
+	char *message_priority_topic;
 	uint16_t max_inflight_messages;
 	uint16_t max_keepalive;
 	uint8_t max_qos;

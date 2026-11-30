@@ -725,6 +725,7 @@ BROKER_EXPORT int mosquitto_persist_client_msg_add(struct mosquitto_client_msg *
 			}
 		}
 		if(client_msg->qos > 0){
+			context->msgs_out.priority_mid_guard = true;
 			/* Restore the allocator from insertion order, not transmission order. */
 			if(restored->data.cmsg_id > context->last_restored_outgoing_cmsg_id){
 				context->last_restored_outgoing_cmsg_id = restored->data.cmsg_id;

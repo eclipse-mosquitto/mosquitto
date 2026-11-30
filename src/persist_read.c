@@ -156,6 +156,9 @@ static int persist__client_msg_restore(struct P_client_msg *chunk)
 
 	if(cmsg->data.direction == mosq_md_out){
 		msg_data = &context->msgs_out;
+		if(cmsg->data.qos > 0){
+			msg_data->priority_mid_guard = true;
+		}
 	}else{
 		msg_data = &context->msgs_in;
 	}
