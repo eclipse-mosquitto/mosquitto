@@ -911,6 +911,51 @@ log_timestamp_format %Y-%m-%dT%H:%M:%S
 				</listitem>
 			</varlistentry>
 			<varlistentry>
+				<term><option>message_priority_topic</option> <replaceable>topic filter</replaceable></term>
+				<listitem>
+					<para>Experimental MQTT 5 message priority extension. This option
+						declares a topic filter for which priority-aware delivery may
+						reorder queued outgoing messages. It is unset by default.</para>
+					<para>To opt in, an MQTT 5 client sends a single User Property
+						<literal>x-mqtt-message-priority=1</literal> in CONNECT. The
+						broker confirms support with the same User Property in CONNACK.
+						Clients must opt in on every connection. Other clients and
+						bridge connections retain normal delivery behaviour.</para>
+					<para>A publisher can set the User Property
+						<literal>x-mqtt-priority</literal> on a message. The value is
+						one to three decimal digits representing 0 to 255 (higher
+						means higher priority). Missing, invalid or repeated values
+						are treated as zero. Properties are forwarded unchanged.
+						Only authorised publishers may publish to matching topics;
+						there is no separate priority authorisation.</para>
+					<para>When an outgoing in-flight slot becomes available, the
+						broker selects the highest priority from the contiguous
+						prefix of queued QoS 1/2 messages matching the filter.
+						Equal priorities remain FIFO. Non-matching messages and
+						QoS 0 messages in the queue act as FIFO barriers. Messages
+						already in flight are not preempted. If a selected message's
+						Packet Identifier is still in use, delivery waits until it
+						is released, without reassigning the identifier or bypassing
+						the selected message with another queued QoS 1/2 message.
+						Sessions without opt-in use normal FIFO delivery. A session
+						that has reordered messages retains the Packet Identifier
+						guard until its backlog and in-flight messages are cleared,
+						including after reconnect without opt-in. Restored outgoing
+						QoS 1/2 messages conservatively activate this guard because
+						persistence does not record previous opt-in or reordering.
+						Queue limits, message expiry and QoS
+						acknowledgements still apply. Priority
+						does not change admission or dropping when queues are full.</para>
+					<para>This extension uses ordinary MQTT 5 User Properties,
+						not a new standard property identifier. Priority is strict:
+						low-priority messages may starve under sustained high-priority
+						traffic. The eligible queued prefix is indexed in memory;
+						if allocation fails, the broker falls back to scanning it.
+						Use finite queue limits. This option is global and requires a
+						broker restart to change.</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
 				<term><option>message_size_limit</option> <replaceable>limit</replaceable></term>
 				<listitem>
 					<para>This option sets the maximum publish payload size
