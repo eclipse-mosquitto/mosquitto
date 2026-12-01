@@ -40,6 +40,13 @@ ensure data is on the disk before continuing. This is better described by
 The `plugin_opt_page_size` option sets the database page size, as described
 [here](https://www.sqlite.org/pragma.html#pragma_page_size).
 
+The `plugin_opt_cache_size_kib` option sets the suggested maximum SQLite page
+cache size in KiB for the plugin's database connection, as described
+[here](https://www.sqlite.org/pragma.html#pragma_cache_size). The default is 0,
+which leaves SQLite's default unchanged. For example, 32768 requests a 32 MiB
+cache. This may improve performance for workloads with non-sequential database
+access at the cost of increased memory usage. It is not a hard memory limit.
+
 The `plugin_opt_flush_period` option is a positive integer number of seconds,
 defaulting to 5, that the plugin will batch database updates over in order to
 improve performance.
