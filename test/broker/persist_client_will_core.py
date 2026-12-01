@@ -84,6 +84,7 @@ def do_test(
                 mid=mid,
                 proto_ver=proto_ver,
                 properties=will_properties,
+                dup=bool(will_sent and will_qos > 0 and not do_subscribe),
             )
             if will_qos > 0:
                 pub_ack = mqtt_packets.gen_puback(mid=1, proto_ver=proto_ver)
@@ -193,6 +194,14 @@ def do_test(
                 will_retain,
                 properties=will_properties_in_db,
             )
+
+        # Make the pre-crash delivery deterministic. Do not acknowledge it.
+        if will_sent and will_qos > 0:
+            before_crash = mqtt_packets.gen_publish(
+                topic, will_qos, will_payload, False, mid=mid,
+                proto_ver=proto_ver, properties=will_properties)
+            mosq_test.expect_packet(subscriber_sock, "first Will delivery", before_crash)
+            mosq_test.do_ping(subscriber_sock, "persisted inflight Will")
 
         # Kill the broker
         broker.kill()
