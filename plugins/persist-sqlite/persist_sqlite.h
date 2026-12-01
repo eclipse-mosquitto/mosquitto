@@ -53,6 +53,7 @@ struct mosquitto_sqlite {
 	unsigned int event_count;
 	unsigned int flush_period;
 	unsigned int page_size;
+	unsigned int cache_size_kib;
 };
 
 int persist_sqlite__init(struct mosquitto_sqlite *ms);

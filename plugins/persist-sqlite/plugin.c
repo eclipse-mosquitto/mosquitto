@@ -19,6 +19,7 @@ Contributors:
 #include "config.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -133,6 +134,20 @@ int mosquitto_plugin_init(mosquitto_plugin_id_t *identifier, void **user_data, s
 			if(rc){
 				return rc;
 			}
+		}else if(!strcasecmp(options[i].key, "cache_size_kib")){
+			char *end;
+			long value;
+
+			errno = 0;
+			value = strtol(options[i].value, &end, 10);
+			if(errno || end == options[i].value || *end || value < 0 || value > INT_MAX
+					|| options[i].value[0] < '0' || options[i].value[0] > '9'){
+				mosquitto_log_printf(MOSQ_LOG_ERR, "Error: Invalid 'plugin_opt_cache_size_kib' value '%s'.", options[i].value);
+				mosquitto_free(plg_data.db_file);
+				plg_data.db_file = NULL;
+				return MOSQ_ERR_INVAL;
+			}
+			plg_data.cache_size_kib = (unsigned int)value;
 		}else if(!strcasecmp(options[i].key, "page_size")){
 			rc = conf_parse_uint(options[i].value, "page_size", &plg_data.page_size, 1);
 			if(rc){

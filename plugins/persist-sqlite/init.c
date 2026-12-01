@@ -500,6 +500,14 @@ int persist_sqlite__init(struct mosquitto_sqlite *ms)
 		goto fail;
 	}
 
+	if(ms->cache_size_kib){
+		snprintf(buf, sizeof(buf), "PRAGMA cache_size=-%u;", ms->cache_size_kib);
+		rc = sqlite3_exec(ms->db, buf, NULL, NULL, NULL);
+		if(rc){
+			goto fail;
+		}
+	}
+
 	rc = create_tables(ms);
 	if(rc){
 		return rc;
