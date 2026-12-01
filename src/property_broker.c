@@ -32,7 +32,9 @@ Contributors:
 int property__process_connect(struct mosquitto *context, mosquitto_property **props)
 {
 	mosquitto_property *p;
+	bool priority_seen = false;
 
+	context->message_priority_enabled = false;
 	p = *props;
 
 	while(p){
@@ -55,6 +57,20 @@ int property__process_connect(struct mosquitto *context, mosquitto_property **pr
 				if(context->maximum_packet_size == 0){
 					log__printf(NULL, MOSQ_LOG_INFO, "Protocol error from %s: CONNECT packet with maximum-packet-size = 0.", context->id);
 					return MOSQ_ERR_PROTOCOL;
+				}
+				break;
+
+			case MQTT_PROP_USER_PROPERTY:
+				if(mosquitto_property_string_name(p)
+						&& !strcmp(mosquitto_property_string_name(p), MESSAGE_PRIORITY_CAPABILITY)){
+					/* Exactly one supported version is required. Invalid or
+					 * duplicate requests simply leave the extension disabled. */
+					context->message_priority_enabled = !priority_seen
+						&& db.config->message_priority_topic != NULL
+						&& !context->is_bridge && !context->bridge
+						&& mosquitto_property_string_value(p)
+						&& !strcmp(mosquitto_property_string_value(p), MESSAGE_PRIORITY_VERSION);
+					priority_seen = true;
 				}
 				break;
 

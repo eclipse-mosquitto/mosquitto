@@ -78,6 +78,7 @@ msg_sequence_test:
 	./03-publish-b2c-qos2-len.py
 	./03-publish-c2b-disconnect-qos2.py
 	./03-publish-long-topic.py
+	./03-publish-message-priority.py
 	./03-publish-qos1-max-inflight-expire.py
 	./03-publish-qos1-no-subscribers-v5.py
 	./03-publish-qos1-retain-disabled.py
@@ -282,6 +283,7 @@ PERSIST_TESTS = \
 	./15-persist-client-v5-0.py \
 	./15-persist-client-will-clean.py \
 	./15-persist-client-will-persistent.py \
+	./15-persist-message-priority.py \
 	./15-persist-publish-properties-v5-0.py \
 	./15-persist-retain-clear.py \
 	./15-persist-retain-v3-1-1.py \

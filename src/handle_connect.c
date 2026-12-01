@@ -279,6 +279,13 @@ int connect__on_authorised(struct mosquitto *context, void *auth_data_out, uint1
 				goto error;
 			}
 		}
+		if(context->message_priority_enabled){
+			rc = mosquitto_property_add_string_pair(&connack_props, MQTT_PROP_USER_PROPERTY,
+					MESSAGE_PRIORITY_CAPABILITY, MESSAGE_PRIORITY_VERSION);
+			if(rc){
+				goto error;
+			}
+		}
 		if(context->assigned_id){
 			if(mosquitto_property_add_string(&connack_props, MQTT_PROP_ASSIGNED_CLIENT_IDENTIFIER, context->id)){
 				rc = MOSQ_ERR_NOMEM;

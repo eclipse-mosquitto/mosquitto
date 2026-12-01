@@ -397,6 +397,7 @@ void config__init(struct mosquitto__config *config)
 
 void config__cleanup(struct mosquitto__config *config)
 {
+	mosquitto_FREE(config->message_priority_topic);
 	mosquitto_FREE(config->clientid_prefixes);
 	mosquitto_FREE(config->persistence_location);
 	mosquitto_FREE(config->persistence_file);
@@ -2280,6 +2281,18 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 						return MOSQ_ERR_INVAL;
 					}
 					mosquitto_memory_set_limit((size_t)lim);
+				}else if(!strcmp(token, "message_priority_topic")){
+					/* Changing the ordering policy requires a broker restart. */
+					if(reload){
+						continue;
+					}
+					if(conf__parse_string(&token, token, &config->message_priority_topic, &saveptr)){
+						return MOSQ_ERR_INVAL;
+					}
+					if(mosquitto_sub_topic_check(config->message_priority_topic) != MOSQ_ERR_SUCCESS){
+						log__printf(NULL, MOSQ_LOG_ERR, "Error: Invalid 'message_priority_topic' filter.");
+						return MOSQ_ERR_INVAL;
+					}
 				}else if(!strcmp(token, "message_size_limit")){
 					log__printf(NULL, MOSQ_LOG_NOTICE, "Note: It is recommended to replace `message_size_limit` with `max_packet_size`.");
 					if(conf__parse_int(&token, "message_size_limit", (int *)&config->message_size_limit, &saveptr)){

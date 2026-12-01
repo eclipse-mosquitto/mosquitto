@@ -656,13 +656,87 @@ BROKER_EXPORT int mosquitto_persist_client_msg_add(struct mosquitto_client_msg *
 	}
 
 	if(client_msg->direction == mosq_md_out){
-		if(client_msg->qos > 0){
-			context->last_mid = client_msg->mid;
+		struct mosquitto__client_msg *restored;
+
+		/* Restore existing messages instead of applying admission rules for
+		 * new messages. In-flight state and DUP must survive a restart. */
+		if(client_msg->qos > 2 || (client_msg->qos > 0 && client_msg->mid == 0)){
+			return MOSQ_ERR_INVAL;
 		}
-		return db__message_insert_outgoing(context, client_msg->cmsg_id, client_msg->mid,
-				client_msg->qos, client_msg->retain,
-				base_msg, client_msg->subscription_identifier, false, false);
+		switch(client_msg->state){
+			case mosq_ms_queued:
+				break;
+			case mosq_ms_publish_qos0:
+				if(client_msg->qos != 0){
+					return MOSQ_ERR_INVAL;
+				}
+				break;
+			case mosq_ms_publish_qos1:
+			case mosq_ms_wait_for_puback:
+				if(client_msg->qos != 1){
+					return MOSQ_ERR_INVAL;
+				}
+				break;
+			case mosq_ms_publish_qos2:
+			case mosq_ms_wait_for_pubrec:
+			case mosq_ms_wait_for_pubcomp:
+			case mosq_ms_resend_pubrel:
+				if(client_msg->qos != 2){
+					return MOSQ_ERR_INVAL;
+				}
+				break;
+			default:
+				return MOSQ_ERR_INVAL;
+		}
+
+		restored = mosquitto_calloc(1, sizeof(*restored));
+		if(!restored){
+			return MOSQ_ERR_NOMEM;
+		}
+		if(client_msg->cmsg_id){
+			restored->data.cmsg_id = client_msg->cmsg_id;
+			if(client_msg->cmsg_id > context->last_cmsg_id){
+				context->last_cmsg_id = client_msg->cmsg_id;
+			}
+		}else{
+			restored->data.cmsg_id = ++context->last_cmsg_id;
+		}
+		restored->data.mid = client_msg->mid;
+		restored->data.qos = client_msg->qos;
+		restored->data.retain = client_msg->retain;
+		restored->data.direction = mosq_md_out;
+		restored->data.state = client_msg->state;
+		/* Reconnect reset recognizes wait_for_pubcomp as the PUBREL stage. */
+		if(restored->data.state == mosq_ms_resend_pubrel){
+			restored->data.state = mosq_ms_wait_for_pubcomp;
+		}
+		restored->data.dup = client_msg->dup;
+		restored->data.subscription_identifier = client_msg->subscription_identifier;
+		restored->base_msg = base_msg;
+		db__msg_store_ref_inc(base_msg);
+		if(restored->data.state == mosq_ms_queued){
+			DL_APPEND(context->msgs_out.queued, restored);
+			db__msg_add_to_queued_stats(&context->msgs_out, restored);
+		}else{
+			DL_APPEND(context->msgs_out.inflight, restored);
+			db__msg_add_to_inflight_stats(&context->msgs_out, restored);
+			if(restored->data.qos > 0){
+				util__decrement_send_quota(context);
+			}
+		}
+		if(client_msg->qos > 0){
+			context->msgs_out.priority_mid_guard = true;
+			/* Restore the allocator from insertion order, not transmission order. */
+			if(restored->data.cmsg_id > context->last_restored_outgoing_cmsg_id){
+				context->last_restored_outgoing_cmsg_id = restored->data.cmsg_id;
+				context->last_mid = client_msg->mid;
+			}
+		}
+		return MOSQ_ERR_SUCCESS;
 	}else if(client_msg->direction == mosq_md_in){
+		if(client_msg->cmsg_id > context->last_cmsg_id){
+			context->last_cmsg_id = client_msg->cmsg_id;
+		}
 		return db__message_insert_incoming(context, client_msg->cmsg_id, base_msg, false);
 	}else{
 		return MOSQ_ERR_INVAL;
