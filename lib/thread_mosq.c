@@ -144,9 +144,9 @@ void *mosquitto__thread_main(void *obj)
 		/* Sleep for our keepalive value. publish() etc. will wake us up. */
 		mosquitto_loop_forever(mosq, mosq->keepalive*1000, 1);
 	}
-	if(mosq->threaded == mosq_ts_self){
-		mosq->threaded = mosq_ts_none;
-	}
+	/* Do not reset mosq->threaded here. The thread is still joinable, and
+	 * mosquitto_loop_stop() (or mosquitto__destroy()) must see mosq_ts_self to
+	 * join it. Resetting it here leaked the thread and made loop_stop fail. */
 
 	return obj;
 }
