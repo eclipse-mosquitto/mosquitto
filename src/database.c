@@ -1071,9 +1071,9 @@ int db__message_store_find(struct mosquitto *context, uint16_t mid, struct mosqu
 /* Called on reconnect to set outgoing messages to a sensible state and force a
  * retry.
  *
- * `reserved_quota` slots of the send quota are held back for packets that are
- * sent outside of the message queues. The caller is responsible for moving
- * queued messages to inflight afterwards. */
+ * All messages are returned to the queue, and so the caller is responsible for
+ * moving them to inflight afterwards. `reserved_quota` slots of the send quota
+ * are held back for packets that are sent outside of the message queues. */
 static int db__message_reconnect_reset_outgoing_no_fill(struct mosquitto *context, uint16_t reserved_quota)
 {
 	struct mosquitto__client_msg *client_msg, *tmp;
@@ -1095,35 +1095,24 @@ static int db__message_reconnect_reset_outgoing_no_fill(struct mosquitto *contex
 		context->msgs_out.inflight_quota = context->msgs_out.inflight_maximum;
 	}
 
+	/* Move all inflight messages back to the head of the queue, in their
+	 * original order, so that they are sent again as the quota allows. */
 	DL_FOREACH_SAFE(context->msgs_out.inflight, client_msg, tmp){
-		db__msg_add_to_inflight_stats(&context->msgs_out, client_msg);
-		if(client_msg->data.qos > 0){
-			util__decrement_send_quota(context);
-		}
+		if(client_msg->data.state == mosq_ms_wait_for_pubcomp
+				|| client_msg->data.state == mosq_ms_resend_pubrel){
 
-		switch(client_msg->data.qos){
-			case 0:
-				client_msg->data.state = mosq_ms_publish_qos0;
-				break;
-			case 1:
-				client_msg->data.state = mosq_ms_publish_qos1;
-				break;
-			case 2:
-				if(client_msg->data.state == mosq_ms_wait_for_pubcomp){
-					client_msg->data.state = mosq_ms_resend_pubrel;
-				}else{
-					client_msg->data.state = mosq_ms_publish_qos2;
-				}
-				break;
+			/* The PUBLISH has already been received, so only the PUBREL
+			 * needs to be sent. */
+			client_msg->data.state = mosq_ms_resend_pubrel;
+		}else{
+			client_msg->data.state = mosq_ms_queued;
 		}
 		plugin_persist__handle_client_msg_update(context, client_msg);
 	}
-	/* Messages received when the client was disconnected are put
-	 * in the mosq_ms_queued state. If we don't change them to the
-	 * appropriate "publish" state, then the queued messages won't
-	 * get sent until the client next receives a message - and they
-	 * will be sent out of order.
-	 */
+	DL_CONCAT(context->msgs_out.inflight, context->msgs_out.queued);
+	context->msgs_out.queued = context->msgs_out.inflight;
+	context->msgs_out.inflight = NULL;
+
 	DL_FOREACH_SAFE(context->msgs_out.queued, client_msg, tmp){
 		db__msg_add_to_queued_stats(&context->msgs_out, client_msg);
 	}
