@@ -1,5 +1,10 @@
-3.1.5 - 2026-xx-xx
+2.1.5 - 2026-xx-xx
 ==================
+
+# Broker
+- Fix bridge notifications not taking the receive-maximum quota into account.
+- Fix incorrect number of messages being sent to a bridge in the case that its
+  receive-maximum was reduced when it reconnected.
 
 # libcommon
 - Fix out of bounds read on mosquitto_trimblanks empty string.
