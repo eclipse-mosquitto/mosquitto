@@ -56,6 +56,7 @@ tests = [
     (1, './08-ssl-connect-cert-auth.py'),
     (1, './08-ssl-connect-no-auth.py'),
     (1, './08-ssl-connect-san.py'),
+    (1, './08-ssl-want-write.py'),
 
     (1, './09-util-topic-tokenise.py'),
 

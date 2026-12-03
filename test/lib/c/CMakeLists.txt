@@ -68,6 +68,7 @@ if(WITH_TLS)
 		08-ssl-connect-no-auth
 		08-ssl-connect-san
 		08-ssl-fake-cacert
+		08-ssl-want-write
 	)
 endif()
 

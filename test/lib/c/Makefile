@@ -65,6 +65,7 @@ SRC = \
 	08-ssl-connect-no-auth.c \
 	08-ssl-connect-san.c \
 	08-ssl-fake-cacert.c \
+	08-ssl-want-write.c \
 	09-util-topic-tokenise.c \
 	11-prop-oversize-packet.c \
 	11-prop-recv.c \
