@@ -1067,10 +1067,15 @@ int db__message_store_find(struct mosquitto *context, uint16_t mid, struct mosqu
 
 
 /* Called on reconnect to set outgoing messages to a sensible state and force a
- * retry, and to set incoming messages to expect an appropriate retry. */
-static int db__message_reconnect_reset_outgoing(struct mosquitto *context)
+ * retry.
+ *
+ * `reserved_quota` slots of the send quota are held back for packets that are
+ * sent outside of the message queues. The caller is responsible for moving
+ * queued messages to inflight afterwards. */
+static int db__message_reconnect_reset_outgoing_no_fill(struct mosquitto *context, uint16_t reserved_quota)
 {
 	struct mosquitto__client_msg *client_msg, *tmp;
+	bool quota_limited = context->msgs_out.inflight_maximum != 0;
 
 	context->msgs_out.inflight_bytes = 0;
 	context->msgs_out.inflight_bytes12 = 0;
@@ -1080,7 +1085,13 @@ static int db__message_reconnect_reset_outgoing(struct mosquitto *context)
 	context->msgs_out.queued_bytes12 = 0;
 	context->msgs_out.queued_count = 0;
 	context->msgs_out.queued_count12 = 0;
-	context->msgs_out.inflight_quota = context->msgs_out.inflight_maximum;
+	if(quota_limited && reserved_quota < context->msgs_out.inflight_maximum){
+		context->msgs_out.inflight_quota = context->msgs_out.inflight_maximum - reserved_quota;
+	}else if(quota_limited){
+		context->msgs_out.inflight_quota = 0;
+	}else{
+		context->msgs_out.inflight_quota = context->msgs_out.inflight_maximum;
+	}
 
 	DL_FOREACH_SAFE(context->msgs_out.inflight, client_msg, tmp){
 		db__msg_add_to_inflight_stats(&context->msgs_out, client_msg);
@@ -1114,6 +1125,14 @@ static int db__message_reconnect_reset_outgoing(struct mosquitto *context)
 	DL_FOREACH_SAFE(context->msgs_out.queued, client_msg, tmp){
 		db__msg_add_to_queued_stats(&context->msgs_out, client_msg);
 	}
+
+	return MOSQ_ERR_SUCCESS;
+}
+
+
+static int db__message_reconnect_reset_outgoing(struct mosquitto *context)
+{
+	db__message_reconnect_reset_outgoing_no_fill(context, 0);
 	db__fill_inflight_out_from_queue(context);
 
 	return MOSQ_ERR_SUCCESS;
