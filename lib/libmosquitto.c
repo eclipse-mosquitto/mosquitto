@@ -353,5 +353,13 @@ int mosquitto_socket(struct mosquitto *mosq)
 
 bool mosquitto_want_write(struct mosquitto *mosq)
 {
-	return mosq->out_packet || mosq->want_write;
+	if(mosq->want_write){
+		return true;
+	}
+#ifdef WITH_TLS
+	if(mosq->ssl && !SSL_is_init_finished(mosq->ssl)){
+		return false;
+	}
+#endif
+	return mosq->out_packet != NULL;
 }

@@ -76,6 +76,7 @@ ifeq ($(WITH_TLS),yes)
 	./08-ssl-connect-cert-auth.py
 	./08-ssl-connect-no-auth.py
 	./08-ssl-connect-san.py
+	./08-ssl-want-write.py
 endif
 	./09-util-topic-tokenise.py
 	./11-prop-oversize-packet.py
