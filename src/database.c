@@ -385,7 +385,9 @@ static void db__fill_inflight_out_from_queue(struct mosquitto *context)
 				client_msg->data.state = mosq_ms_publish_qos1;
 				break;
 			case 2:
-				client_msg->data.state = mosq_ms_publish_qos2;
+				if(client_msg->data.state != mosq_ms_resend_pubrel){
+					client_msg->data.state = mosq_ms_publish_qos2;
+				}
 				break;
 		}
 		if(client_msg->base_msg->data.expiry_time && db.now_real_s > client_msg->base_msg->data.expiry_time){
