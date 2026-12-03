@@ -1071,10 +1071,13 @@ int db__message_store_find(struct mosquitto *context, uint16_t mid, struct mosqu
 /* Called on reconnect to set outgoing messages to a sensible state and force a
  * retry.
  *
- * All messages are returned to the queue, and so the caller is responsible for
- * moving them to inflight afterwards. `reserved_quota` slots of the send quota
- * are held back for packets that are sent outside of the message queues. */
-static int db__message_reconnect_reset_outgoing_no_fill(struct mosquitto *context, uint16_t reserved_quota)
+ * All messages are returned to the queue, and so must be moved into inflight
+ * afterwards.
+ * The quota will have `reserved_quota` entries remove from the quota so that
+ * db__fill_inflight_from_queue will not use all of the quota. This is for
+ * bridges to be able to send a notification.
+ */
+int db__message_reconnect_reset_outgoing_no_fill(struct mosquitto *context, uint16_t reserved_quota)
 {
 	struct mosquitto__client_msg *client_msg, *tmp;
 	bool quota_limited = context->msgs_out.inflight_maximum != 0;

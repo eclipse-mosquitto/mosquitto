@@ -114,6 +114,16 @@ static int bridge__local_send_notification(struct mosquitto *context)
 }
 
 
+/* The remote notification is sent as a PUBLISH outside of the message queues,
+ * but a QoS>0 PUBLISH still counts towards the remote's receive maximum. */
+static bool bridge__remote_notification_uses_quota(struct mosquitto *context)
+{
+	return context->bridge->notifications
+			&& !context->bridge->notifications_local_only
+			&& context->max_qos > 0;
+}
+
+
 static int bridge__remote_send_notification(struct mosquitto *context)
 {
 	char *notification_topic;
@@ -132,8 +142,7 @@ static int bridge__remote_send_notification(struct mosquitto *context)
 		}
 		char notification_payload = '1';
 		if(context->bridge->notification_topic){
-			if(!context->bridge->notifications_local_only && context->msgs_out.inflight_quota > 0){
-				util__decrement_send_quota(context);
+			if(!context->bridge->notifications_local_only){
 				if(send__real_publish(context, mosquitto__mid_generate(context),
 						context->bridge->notification_topic, 1, &notification_payload, qos, retain, 0, 0, NULL, 0)){
 
@@ -149,8 +158,7 @@ static int bridge__remote_send_notification(struct mosquitto *context)
 			}
 
 			snprintf(notification_topic, notification_topic_len+1, "$SYS/broker/connection/%s/state", context->bridge->remote_clientid);
-			if(!context->bridge->notifications_local_only && context->msgs_out.inflight_quota > 0){
-				util__decrement_send_quota(context);
+			if(!context->bridge->notifications_local_only){
 				if(send__real_publish(context, mosquitto__mid_generate(context),
 						notification_topic, 1, &notification_payload, qos, retain, 0, 0, NULL, 0)){
 
@@ -689,6 +697,13 @@ int bridge__on_connect(struct mosquitto *context)
 {
 	struct mosquitto__bridge_topic *cur_topic;
 	int sub_opts;
+
+	/* The remote receive maximum is now known. Hold back a send quota slot
+	 * for the notification so that it is sent before, and in addition to,
+	 * any queued messages without exceeding the receive maximum. The slot
+	 * is returned when the notification is acknowledged. The queue is
+	 * filled after this function returns. */
+	db__message_reconnect_reset_outgoing_no_fill(context, bridge__remote_notification_uses_quota(context) ? 1 : 0);
 
 	int rc = bridge__remote_send_notification(context);
 	if(rc){
