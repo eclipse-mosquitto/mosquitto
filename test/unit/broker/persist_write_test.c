@@ -7,6 +7,11 @@
 
 #include <CUnit/CUnit.h>
 #include <CUnit/Basic.h>
+#ifndef WIN32
+#  include <signal.h>
+#  include <sys/resource.h>
+#  include <unistd.h>
+#endif
 #include "path_helper.h"
 
 #include "mosquitto_broker_internal.h"
@@ -306,6 +311,76 @@ static void TEST_v6_client_message(void)
 }
 
 
+#ifndef WIN32
+
+
+/* A write error part way through the save, e.g. a full disk, must be
+ * reported, must leave no temporary file and must not close the FILE twice.
+ * The payload is larger than the stdio buffer, so the failing write happens
+ * while the chunks are written, not when the file is flushed. */
+static void TEST_v6_write_error(void)
+{
+	struct mosquitto__config config;
+	struct mosquitto__listener listener;
+	struct mosquitto__base_msg *base_msg, *base_msg_tmp;
+	struct rlimit lim, lim_saved;
+	void (*sigxfsz_saved)(int);
+	const uint32_t payloadlen = 1024*1024;
+	int rc;
+
+	memset(&db, 0, sizeof(struct mosquitto_db));
+	memset(&config, 0, sizeof(struct mosquitto__config));
+	memset(&listener, 0, sizeof(struct mosquitto__listener));
+	db.config = &config;
+	listener.port = 1883;
+	config.per_listener_settings = true;
+	config.listeners = &listener;
+	config.listener_count = 1;
+
+	config.persistence = true;
+	char persistence_filepath[4096];
+	cat_sourcedir_with_relpath(persistence_filepath, "/files/persist_read/v6-client-message.test-db");
+	config.persistence_filepath = persistence_filepath;
+	rc = persist__restore();
+	CU_ASSERT_EQUAL(rc, MOSQ_ERR_SUCCESS);
+
+	HASH_ITER(hh, db.msg_store, base_msg, base_msg_tmp){
+		mosquitto_FREE(base_msg->data.payload);
+		base_msg->data.payload = mosquitto_calloc(1, payloadlen);
+		CU_ASSERT_PTR_NOT_NULL_FATAL(base_msg->data.payload);
+		base_msg->data.payloadlen = payloadlen;
+	}
+
+	unlink("v6-write-error.db");
+	config.persistence_filepath = "v6-write-error.db";
+
+	/* Any write to a regular file now fails with EFBIG */
+	CU_ASSERT_EQUAL_FATAL(getrlimit(RLIMIT_FSIZE, &lim_saved), 0);
+	sigxfsz_saved = signal(SIGXFSZ, SIG_IGN);
+	lim = lim_saved;
+	lim.rlim_cur = 0;
+	CU_ASSERT_EQUAL_FATAL(setrlimit(RLIMIT_FSIZE, &lim), 0);
+
+	rc = persist__backup(true);
+
+	setrlimit(RLIMIT_FSIZE, &lim_saved);
+	signal(SIGXFSZ, sigxfsz_saved);
+
+	CU_ASSERT_NOT_EQUAL(rc, MOSQ_ERR_SUCCESS);
+	CU_ASSERT_NOT_EQUAL(access("v6-write-error.db", F_OK), 0);
+	CU_ASSERT_NOT_EQUAL(access("v6-write-error.db.new", F_OK), 0);
+
+	/* With the limit lifted, the next save succeeds */
+	rc = persist__backup(true);
+	CU_ASSERT_EQUAL(rc, MOSQ_ERR_SUCCESS);
+	CU_ASSERT_EQUAL(access("v6-write-error.db", F_OK), 0);
+	unlink("v6-write-error.db");
+
+	test_cleanup();
+}
+#endif
+
+
 static void TEST_v6_client_message_props(void)
 {
 	struct mosquitto__config config;
@@ -451,6 +526,9 @@ int main(int argc, char *argv[])
 			|| !CU_add_test(test_suite, "v6 client message", TEST_v6_client_message)
 			|| !CU_add_test(test_suite, "v6 client message+props", TEST_v6_client_message_props)
 			|| !CU_add_test(test_suite, "v6 sub", TEST_v6_sub)
+#ifndef WIN32
+			|| !CU_add_test(test_suite, "v6 write error", TEST_v6_write_error)
+#endif
 	        //|| !CU_add_test(test_suite, "v5 full", TEST_v5_full)
 			){
 

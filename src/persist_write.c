@@ -395,9 +395,7 @@ static int persist__write_data(FILE *db_fptr, void *user_data)
 error:
 	err = strerror(errno);
 	log__printf(NULL, MOSQ_LOG_ERR, "Error during saving in-memory database %s: %s.", db.config->persistence_filepath, err);
-	if(db_fptr){
-		fclose(db_fptr);
-	}
+	/* db_fptr belongs to mosquitto_write_file(), which closes it. */
 	return rc;
 }
 
