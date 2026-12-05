@@ -146,7 +146,8 @@ void packet__cleanup_all(struct mosquitto *mosq)
 static void packet__queue_append(struct mosquitto *mosq, struct mosquitto__packet *packet)
 {
 #ifdef WITH_BROKER
-	if(db.config->max_queued_messages > 0 && mosq->out_packet_count >= db.config->max_queued_messages){
+	/* Only QoS 0 PUBLISH: a QoS>0 PUBLISH already holds an inflight slot and counts as sent; it and the acks are bounded by the inflight window. */
+	if(db.config->max_queued_messages > 0 && mosq->out_packet_count >= db.config->max_queued_messages && (packet->command&0xF6) == CMD_PUBLISH){
 		mosquitto_free(packet);
 		if(mosq->is_dropping == false){
 			mosq->is_dropping = true;
@@ -354,6 +355,9 @@ int packet__write(struct mosquitto *mosq)
 #ifdef WITH_BROKER
 	if(mosq->out_packet == NULL){
 		mux__remove_out(mosq);
+		if(mosq->msgs_out.queued_count == 0){
+			mosq->is_dropping = false; /* log the next drop episode again */
+		}
 	}
 #endif
 	return MOSQ_ERR_SUCCESS;
