@@ -850,40 +850,57 @@ void ctrl_shell_print_label(unsigned int level, const char *label)
 }
 
 
-void ctrl_shell_print_label_value(unsigned int level, const char *label, int align, const char *fmt, ...)
+/* Print `pad` bytes of leading spaces followed by the formatted value. The
+ * formatted value can contain arbitrary length strings coming from the broker,
+ * so the buffer is sized to fit rather than being a fixed length. */
+static void print_padded(size_t pad, const char *fmt, va_list va)
 {
-	va_list va;
-	int levels = align-((int)strlen(label)+2*(int)level)+2;
-	char *str = calloc(1, (size_t)levels + 200);
+	va_list va2;
+	int len;
+	char *str;
 
-	print_label(level, label);
-
-	for(int i=0; i<align-((int)strlen(label)+2*(int)level)+2; i++){
-		sprintf(&str[strlen(str)], " ");
+	va_copy(va2, va);
+	len = vsnprintf(NULL, 0, fmt, va2);
+	va_end(va2);
+	if(len < 0){
+		return;
 	}
 
-	va_start(va, fmt);
-	vsprintf(&str[strlen(str)], fmt, va);
-	va_end(va);
+	str = calloc(1, pad + (size_t)len + 1);
+	if(!str){
+		return;
+	}
+	memset(str, ' ', pad);
+	vsnprintf(&str[pad], (size_t)len + 1, fmt, va);
 
 	ctrl_shell_printf("%s", str);
 	free(str);
 }
 
 
+void ctrl_shell_print_label_value(unsigned int level, const char *label, int align, const char *fmt, ...)
+{
+	va_list va;
+	int pad = align-((int)strlen(label)+2*(int)level)+2;
+
+	print_label(level, label);
+
+	if(pad < 0){
+		pad = 0;
+	}
+	va_start(va, fmt);
+	print_padded((size_t)pad, fmt, va);
+	va_end(va);
+}
+
+
 void ctrl_shell_print_value(unsigned int level, const char *fmt, ...)
 {
 	va_list va;
-	char *str = calloc(1, level*2 + 200);
 
-	for(unsigned int i=0; i<level; i++){
-		sprintf(&str[strlen(str)], "  ");
-	}
 	va_start(va, fmt);
-	vsprintf(&str[strlen(str)], fmt, va);
+	print_padded(level*2, fmt, va);
 	va_end(va);
-	ctrl_shell_printf("%s", str);
-	free(str);
 }
 
 
