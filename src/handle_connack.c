@@ -63,10 +63,7 @@ static int handle__connack_properties(struct mosquitto *context)
 	/* receive-maximum */
 	inflight_maximum = context->msgs_out.inflight_maximum;
 	mosquitto_property_read_int16(properties, MQTT_PROP_RECEIVE_MAXIMUM, &inflight_maximum, false);
-	if(context->msgs_out.inflight_maximum != inflight_maximum){
-		context->msgs_out.inflight_maximum = inflight_maximum;
-		db__message_reconnect_reset(context);
-	}
+	context->msgs_out.inflight_maximum = inflight_maximum;
 
 	/* retain-available */
 	if(mosquitto_property_read_byte(properties, MQTT_PROP_RETAIN_AVAILABLE,

@@ -726,6 +726,7 @@ void db__msg_store_clean(void);
 void db__msg_store_compact(void);
 void db__msg_store_free(struct mosquitto__base_msg *base_msg);
 int db__message_reconnect_reset(struct mosquitto *context);
+int db__message_reconnect_reset_outgoing_no_fill(struct mosquitto *context, uint16_t reserved_quota);
 bool db__ready_for_flight(struct mosquitto *context, enum mosquitto_msg_direction dir, int qos);
 bool db__ready_for_queue(struct mosquitto *context, int qos, struct mosquitto_msg_data *msg_data);
 void sys_tree__init(void);

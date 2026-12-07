@@ -385,7 +385,9 @@ static void db__fill_inflight_out_from_queue(struct mosquitto *context)
 				client_msg->data.state = mosq_ms_publish_qos1;
 				break;
 			case 2:
-				client_msg->data.state = mosq_ms_publish_qos2;
+				if(client_msg->data.state != mosq_ms_resend_pubrel){
+					client_msg->data.state = mosq_ms_publish_qos2;
+				}
 				break;
 		}
 		if(client_msg->base_msg->data.expiry_time && db.now_real_s > client_msg->base_msg->data.expiry_time){
@@ -407,7 +409,7 @@ void db__message_dequeue_first(struct mosquitto *context, struct mosquitto_msg_d
 	client_msg = msg_data->queued;
 	DL_DELETE(msg_data->queued, client_msg);
 	DL_APPEND(msg_data->inflight, client_msg);
-	if(msg_data->inflight_quota > 0){
+	if(client_msg->data.qos > 0 && msg_data->inflight_quota > 0){
 		msg_data->inflight_quota--;
 	}
 
@@ -1067,10 +1069,18 @@ int db__message_store_find(struct mosquitto *context, uint16_t mid, struct mosqu
 
 
 /* Called on reconnect to set outgoing messages to a sensible state and force a
- * retry, and to set incoming messages to expect an appropriate retry. */
-static int db__message_reconnect_reset_outgoing(struct mosquitto *context)
+ * retry.
+ *
+ * All messages are returned to the queue, and so must be moved into inflight
+ * afterwards.
+ * The quota will have `reserved_quota` entries remove from the quota so that
+ * db__fill_inflight_from_queue will not use all of the quota. This is for
+ * bridges to be able to send a notification.
+ */
+int db__message_reconnect_reset_outgoing_no_fill(struct mosquitto *context, uint16_t reserved_quota)
 {
 	struct mosquitto__client_msg *client_msg, *tmp;
+	bool quota_limited = context->msgs_out.inflight_maximum != 0;
 
 	context->msgs_out.inflight_bytes = 0;
 	context->msgs_out.inflight_bytes12 = 0;
@@ -1080,40 +1090,43 @@ static int db__message_reconnect_reset_outgoing(struct mosquitto *context)
 	context->msgs_out.queued_bytes12 = 0;
 	context->msgs_out.queued_count = 0;
 	context->msgs_out.queued_count12 = 0;
-	context->msgs_out.inflight_quota = context->msgs_out.inflight_maximum;
+	if(quota_limited && reserved_quota < context->msgs_out.inflight_maximum){
+		context->msgs_out.inflight_quota = context->msgs_out.inflight_maximum - reserved_quota;
+	}else if(quota_limited){
+		context->msgs_out.inflight_quota = 0;
+	}else{
+		context->msgs_out.inflight_quota = context->msgs_out.inflight_maximum;
+	}
 
+	/* Move all inflight messages back to the head of the queue, in their
+	 * original order, so that they are sent again as the quota allows. */
 	DL_FOREACH_SAFE(context->msgs_out.inflight, client_msg, tmp){
-		db__msg_add_to_inflight_stats(&context->msgs_out, client_msg);
-		if(client_msg->data.qos > 0){
-			util__decrement_send_quota(context);
-		}
+		if(client_msg->data.state == mosq_ms_wait_for_pubcomp
+				|| client_msg->data.state == mosq_ms_resend_pubrel){
 
-		switch(client_msg->data.qos){
-			case 0:
-				client_msg->data.state = mosq_ms_publish_qos0;
-				break;
-			case 1:
-				client_msg->data.state = mosq_ms_publish_qos1;
-				break;
-			case 2:
-				if(client_msg->data.state == mosq_ms_wait_for_pubcomp){
-					client_msg->data.state = mosq_ms_resend_pubrel;
-				}else{
-					client_msg->data.state = mosq_ms_publish_qos2;
-				}
-				break;
+			/* The PUBLISH has already been received, so only the PUBREL
+			 * needs to be sent. */
+			client_msg->data.state = mosq_ms_resend_pubrel;
+		}else{
+			client_msg->data.state = mosq_ms_queued;
 		}
 		plugin_persist__handle_client_msg_update(context, client_msg);
 	}
-	/* Messages received when the client was disconnected are put
-	 * in the mosq_ms_queued state. If we don't change them to the
-	 * appropriate "publish" state, then the queued messages won't
-	 * get sent until the client next receives a message - and they
-	 * will be sent out of order.
-	 */
+	DL_CONCAT(context->msgs_out.inflight, context->msgs_out.queued);
+	context->msgs_out.queued = context->msgs_out.inflight;
+	context->msgs_out.inflight = NULL;
+
 	DL_FOREACH_SAFE(context->msgs_out.queued, client_msg, tmp){
 		db__msg_add_to_queued_stats(&context->msgs_out, client_msg);
 	}
+
+	return MOSQ_ERR_SUCCESS;
+}
+
+
+static int db__message_reconnect_reset_outgoing(struct mosquitto *context)
+{
+	db__message_reconnect_reset_outgoing_no_fill(context, 0);
 	db__fill_inflight_out_from_queue(context);
 
 	return MOSQ_ERR_SUCCESS;

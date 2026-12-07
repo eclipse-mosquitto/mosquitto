@@ -63,8 +63,6 @@ def do_test(proto_ver, outgoing_retain):
     )
     broker = MosquittoBroker(config=broker_config)
     with broker:
-        broker = mosq_test.start_broker(filename=os.path.basename(__file__), port=port2, use_conf=True)
-
         (bridge, address) = ssock.accept()
         bridge.settimeout(20)
 
