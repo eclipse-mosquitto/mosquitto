@@ -35,3 +35,6 @@ def do_test(extra_options, expect_fail_log):
 if mosq_test.check_features(["WITH_TLS"]):
     do_test("use_subject_as_username true\n", "Error: use_subject_as_username cannot be used with `enable_proxy_protocol 2`.")
     do_test(f"certfile {ssl_dir}/server.crt\nkeyfile {ssl_dir}/server.key\n", "Error: certfile and keyfile cannot be used with `enable_proxy_protocol 2`.")
+
+if mosq_test.check_features(["WITH_TLS_PSK"]):
+    do_test("psk_hint hint\n", "Error: psk_hint cannot be used with `enable_proxy_protocol 2`.")

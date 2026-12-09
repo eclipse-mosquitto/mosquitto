@@ -2988,6 +2988,11 @@ static int config__check_proxy(struct mosquitto__config *config)
 				log__printf(NULL, MOSQ_LOG_ERR, "Error: certfile and keyfile cannot be used with `enable_proxy_protocol 2`.");
 				return MOSQ_ERR_INVAL;
 			}
+
+			if(l->psk_hint){
+				log__printf(NULL, MOSQ_LOG_ERR, "Error: psk_hint cannot be used with `enable_proxy_protocol 2`.");
+				return MOSQ_ERR_INVAL;
+			}
 #endif
 		}
 	}

@@ -12,6 +12,11 @@
   Closes #3515.
 - Fix will messages being incorrectly delayed if a client set
   session-expiry-interval=0 when using will-delay-interval>0. Closes #3505.
+- Fix PROXY v2 headers being rejected or misparsed when they arrive over more
+  than one read, or when an AF_UNIX address block is followed by TLVs. Short
+  AF_UNIX address blocks are now rejected.
+- Reject `psk_hint` on listeners using `enable_proxy_protocol 2`, and never
+  accept a PROXY v2 header that arrives inside a TLS session.
 
 # Common lib:
 - Fix potential crash if reading a file in restricted mode and the group id
