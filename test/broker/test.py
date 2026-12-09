@@ -271,6 +271,7 @@ tests = [
     (1, './21-proxy-v2-ipv4.py'),
     (1, './21-proxy-v2-ipv6.py'),
     (1, './21-proxy-v2-unix.py'),
+    (1, './21-proxy-v2-fragmented.py'),
     (1, './21-proxy-v2-websockets.py'),
     (1, './21-proxy-v2-long-tlv.py'),
     (1, './21-proxy-v2-ssl-require-cert-failure.py'),

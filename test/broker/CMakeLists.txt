@@ -263,6 +263,7 @@ add_python_test(PY_TEST_NAMES ${PREFIX} 1 "21-proxy-v2-ssl-require-cert-success.
 add_python_test(PY_TEST_NAMES ${PREFIX} 1 "21-proxy-v2-ssl-require-tls-failure.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 1 "21-proxy-v2-ssl-require-tls-success.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 1 "21-proxy-v2-unix.py")
+add_python_test(PY_TEST_NAMES ${PREFIX} 1 "21-proxy-v2-fragmented.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 1 "21-proxy-v2-websockets.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 2 "22-http-api-acl.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 3 "22-http-api-api.py")

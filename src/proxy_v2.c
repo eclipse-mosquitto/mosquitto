@@ -5,6 +5,7 @@
 #  include <arpa/inet.h>
 #  include <netinet/in.h>
 #endif
+#include <errno.h>
 #include <stdint.h>
 #include "mosquitto_broker_internal.h"
 #include "mosquitto_internal.h"
@@ -193,12 +194,50 @@ static int read_tlv(struct mosquitto *context, bool *have_certificate)
 int proxy_v2__read(struct mosquitto *context)
 {
 	struct proxy_hdr_v2 hdr;
+	ssize_t read_length;
 
 	if(context->proxy.cmd == -1){
-		context->proxy.buf = NULL;
-		if(net__read(context, &hdr, sizeof(hdr)) != sizeof(hdr)){
-			return MOSQ_ERR_CONN_LOST;
+#ifdef WITH_TLS
+		if(context->ssl){
+			/* The PROXY header must be sent by the proxy in the clear, before
+			 * any TLS. A header that arrives inside a TLS session was sent by
+			 * the client itself and cannot be trusted. */
+			return MOSQ_ERR_PROXY;
 		}
+#endif
+		/* The fixed header may arrive over more than one read, so it is
+		 * accumulated in context->proxy.buf, with context->proxy.pos counting
+		 * the bytes received so far. */
+		if(context->proxy.buf == NULL){
+			context->proxy.buf = mosquitto_calloc(1, sizeof(struct proxy_hdr_v2));
+			if(!context->proxy.buf){
+				return MOSQ_ERR_NOMEM;
+			}
+			context->proxy.pos = 0;
+		}
+		while(context->proxy.pos < sizeof(struct proxy_hdr_v2)){
+			read_length = net__read(context, &context->proxy.buf[context->proxy.pos],
+					sizeof(struct proxy_hdr_v2) - context->proxy.pos);
+			if(read_length > 0){
+				context->proxy.pos = (uint16_t)(context->proxy.pos + read_length);
+			}else if(read_length == 0){
+				proxy_cleanup(context);
+				context->proxy.pos = 0;
+				return MOSQ_ERR_CONN_LOST;
+			}else{
+				WINDOWS_SET_ERRNO_RW();
+				if(errno == EAGAIN || errno == COMPAT_EWOULDBLOCK){
+					/* Partial header, wait for more data. */
+					return MOSQ_ERR_SUCCESS;
+				}
+				proxy_cleanup(context);
+				context->proxy.pos = 0;
+				return MOSQ_ERR_CONN_LOST;
+			}
+		}
+		memcpy(&hdr, context->proxy.buf, sizeof(hdr));
+		mosquitto_FREE(context->proxy.buf);
+		context->proxy.pos = 0;
 		if(memcmp(hdr.sig, signature, sizeof(signature))){
 			return MOSQ_ERR_INVAL;
 		}
@@ -233,7 +272,7 @@ int proxy_v2__read(struct mosquitto *context)
 					}
 					break;
 				case PROXY_TCP_UNIX:
-					if(context->proxy.len > PROXY_PACKET_LIMIT){
+					if(context->proxy.len < 216 || context->proxy.len > PROXY_PACKET_LIMIT){
 						return MOSQ_ERR_INVAL;
 					}
 					break;
@@ -251,10 +290,19 @@ int proxy_v2__read(struct mosquitto *context)
 	}
 
 	if(context->proxy.pos < context->proxy.len){
-		ssize_t rc = net__read(context, context->proxy.buf, (size_t)(context->proxy.len - context->proxy.pos));
-		if(rc > 0){
-			context->proxy.pos = (uint16_t)(context->proxy.pos + rc);
+		read_length = net__read(context, &context->proxy.buf[context->proxy.pos],
+				(size_t)(context->proxy.len - context->proxy.pos));
+		if(read_length > 0){
+			context->proxy.pos = (uint16_t)(context->proxy.pos + read_length);
+		}else if(read_length == 0){
+			proxy_cleanup(context);
+			return MOSQ_ERR_CONN_LOST;
 		}else{
+			WINDOWS_SET_ERRNO_RW();
+			if(errno == EAGAIN || errno == COMPAT_EWOULDBLOCK){
+				/* Partial address block, wait for more data. */
+				return MOSQ_ERR_SUCCESS;
+			}
 			proxy_cleanup(context);
 			return MOSQ_ERR_CONN_LOST;
 		}
@@ -280,7 +328,7 @@ int proxy_v2__read(struct mosquitto *context)
 			union proxy_addr *addr = (union proxy_addr *)context->proxy.buf;
 			context->address = mosquitto_strndup((char *)addr->unix_addr.src_addr, sizeof(addr->unix_addr.src_addr));
 			context->remote_port = 0;
-			context->proxy.pos = (uint16_t)(sizeof(addr->unix_addr.src_addr) + 1);
+			context->proxy.pos = (uint16_t)sizeof(addr->unix_addr);
 		}else{
 			/* Must be LOCAL */
 			/* Ignore address */

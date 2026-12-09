@@ -28,7 +28,8 @@ broker_config = BrokerConfig(
 )
 broker = MosquittoBroker(config=broker_config)
 with broker:
-    data = b"/path"
+    # The AF_UNIX address block is always 216 bytes: src_addr[108], dst_addr[108]
+    data = b"/path".ljust(108, b"\x00") + b"\x00"*108
     sock = do_proxy_v2_connect(port, PROXY_VER, PROXY_CMD_PROXY, PROXY_FAM_UNIX | PROXY_PROTO_TCP, data)
     mosq_test.do_send_receive(sock, connect_packet, connack_packet, "connack")
     mosq_test.do_ping(sock)

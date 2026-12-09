@@ -334,6 +334,7 @@ endif
 	./21-proxy-v2-ipv4.py
 	./21-proxy-v2-ipv6.py
 	./21-proxy-v2-unix.py
+	./21-proxy-v2-fragmented.py
 ifneq ($(WITH_WEBSOCKETS),no)
 	./21-proxy-v2-websockets.py
 endif
