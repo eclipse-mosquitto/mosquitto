@@ -363,8 +363,8 @@ static int will__read(struct mosquitto *context, const char *clientid, struct mo
 		goto error_cleanup;
 	}
 	if(!tlen){
-		log__printf(NULL, MOSQ_LOG_INFO, "Protocol error from %s: Will with empty topic.",
-				context->id);
+		log__printf(NULL, MOSQ_LOG_INFO, "Protocol error from %s:%d: Will with empty topic.",
+				context->address, context->remote_port);
 		rc = MOSQ_ERR_PROTOCOL;
 		goto error_cleanup;
 	}
@@ -612,8 +612,8 @@ static int read_and_reset_keepalive(struct mosquitto *context)
 	keepalive__remove(context);
 
 	if(packet__read_uint16(&context->in_packet, &(context->keepalive))){
-		log__printf(NULL, MOSQ_LOG_INFO, "%s sent CONNECT with missing keepalive.",
-				context->id);
+		log__printf(NULL, MOSQ_LOG_INFO, "Protocol error from %s:%d: CONNECT with missing keepalive.",
+				context->address, context->remote_port);
 		return MOSQ_ERR_PROTOCOL;
 	}
 	keepalive__add(context);
@@ -835,8 +835,8 @@ static int check_additional_trailing_data(struct mosquitto *context, uint8_t pro
 {
 	if(context->in_packet.pos != context->in_packet.remaining_length){
 		/* Surplus data at end of packet, this must be an error. */
-		log__printf(NULL, MOSQ_LOG_INFO, "Protocol error from %s: CONNECT packet with overlong remaining length (%d:%d).",
-				context->id, context->in_packet.pos, context->in_packet.remaining_length);
+		log__printf(NULL, MOSQ_LOG_INFO, "Protocol error from %s:%d: CONNECT packet with overlong remaining length (%d:%d).",
+				context->address, context->remote_port, context->in_packet.pos, context->in_packet.remaining_length);
 		if(protocol_version == PROTOCOL_VERSION_v5){
 			send__connack(context, 0, MQTT_RC_MALFORMED_PACKET, NULL);
 		}

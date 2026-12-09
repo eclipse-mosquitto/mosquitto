@@ -617,7 +617,7 @@ int dynsec_clients__process_set_id(struct dynsec__data *data, struct mosquitto_c
 	admin_clientid = mosquitto_client_id(cmd->client);
 	admin_username = mosquitto_client_username(cmd->client);
 	mosquitto_log_printf(MOSQ_LOG_INFO, "dynsec: %s/%s | setClientId | username=%s | clientid=%s",
-			admin_clientid, admin_username, username, client->clientid);
+			admin_clientid, admin_username, username, client->clientid ? client->clientid : "");
 
 	return MOSQ_ERR_SUCCESS;
 }

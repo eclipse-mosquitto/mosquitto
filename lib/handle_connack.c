@@ -43,7 +43,7 @@ int handle__connack(struct mosquitto *mosq)
 	assert(mosq);
 	state = mosquitto__get_state(mosq);
 	if(state != mosq_cs_new && state != mosq_cs_connected){
-		log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s received duplicate CONNACK", mosq->id);
+		log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s received duplicate CONNACK", SAFE_PRINT(mosq->id));
 		return MOSQ_ERR_PROTOCOL;
 	}
 
@@ -58,11 +58,11 @@ int handle__connack(struct mosquitto *mosq)
 		return rc;
 	}
 	if((mosq->protocol == mosq_p_mqtt311 || mosq->protocol == mosq_p_mqtt5) && (connect_flags & 0xFE)){
-		log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s received CONNACK with invalid connect flags (%d)", mosq->id, connect_flags);
+		log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s received CONNACK with invalid connect flags (%d)", SAFE_PRINT(mosq->id), connect_flags);
 		return MOSQ_ERR_PROTOCOL;
 	}
 	if(mosq->clean_start && connect_flags){
-		log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s received CONNACK with session present when clean start was set", mosq->id);
+		log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s received CONNACK with session present when clean start was set", SAFE_PRINT(mosq->id));
 		return MOSQ_ERR_PROTOCOL;
 	}
 
@@ -79,7 +79,7 @@ int handle__connack(struct mosquitto *mosq)
 			 * it has replied with "unacceptable protocol version", but with a
 			 * v3 CONNACK. */
 
-			log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s received CONNACK (%d)", mosq->id, reason_code);
+			log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s received CONNACK (%d)", SAFE_PRINT(mosq->id), reason_code);
 			callback__on_connect(mosq, MQTT_RC_UNSUPPORTED_PROTOCOL_VERSION, connect_flags, NULL);
 			return rc;
 		}else if(rc){
@@ -111,7 +111,7 @@ int handle__connack(struct mosquitto *mosq)
 	mosq->msgs_out.inflight_quota = mosq->msgs_out.inflight_maximum;
 	message__reconnect_reset(mosq, true);
 
-	log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s received CONNACK (%d)", mosq->id, reason_code);
+	log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s received CONNACK (%d)", SAFE_PRINT(mosq->id), reason_code);
 	if(reason_code == MQTT_RC_SUCCESS){
 		mosq->reconnects = 0;
 	}
