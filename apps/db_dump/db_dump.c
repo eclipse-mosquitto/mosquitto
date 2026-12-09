@@ -25,6 +25,9 @@ Contributors:
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#ifndef WIN32
+#  include <arpa/inet.h>
+#endif
 
 #include "db_dump.h"
 #include <mosquitto_broker_internal.h>

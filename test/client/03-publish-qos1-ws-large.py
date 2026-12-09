@@ -13,6 +13,12 @@ if platform.system() == 'Windows':
     # Long command line args not supported
     exit(0)
 
+def arg_max():
+    try:
+        return os.sysconf("SC_ARG_MAX")
+    except (AttributeError, ValueError, OSError):
+        return None
+
 def do_test(proto_ver):
     if proto_ver == 5:
         V = 'mqttv5'
@@ -30,11 +36,21 @@ def do_test(proto_ver):
 
     ports = mosq_test.get_port(2)
 
+    # Where the payload does not fit on a command line (QNX limits arguments to 60 KiB), pass it in a file
+    limit = arg_max()
+    if limit is not None and limit < len(payload) + 4096:
+        payload_file = f"03-publish-qos1-ws-large-{proto_ver}.payload"
+        with open(payload_file, "w") as f:
+            f.write(payload)
+        payload_args = ['-f', payload_file]
+    else:
+        payload_args = ['-m', payload]
+
     cmd = [mosq_paths.mosquitto_pub,
             '-p', str(ports[0]),
             '-q', '1',
             '-t', '03/pub/qos1/test',
-            '-m', payload,
+            *payload_args,
             '-V', V,
             '--ws'
             ]
@@ -66,6 +82,8 @@ def do_test(proto_ver):
             raise RuntimeError("pub not terminated")
         mosq_test.expect_packet(sock, "publish", publish_packet)
         sock.close()
+    if payload_args[0] == '-f':
+        os.remove(payload_args[1])
 
 
 do_test(proto_ver=3)

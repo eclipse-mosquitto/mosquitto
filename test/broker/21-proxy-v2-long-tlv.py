@@ -38,7 +38,7 @@ def do_test(fam):
         except ConnectionResetError:
             pass
         sock.close()
-    broker.check_log(Contains("Client (null) [(null):0] disconnected: bad socket read/write: Invalid input"))
+    broker.check_log(Contains("Client unknown [unknown:0] disconnected: bad socket read/write: Invalid input"))
 
 do_test(PROXY_FAM_IPV4)
 do_test(PROXY_FAM_IPV6)

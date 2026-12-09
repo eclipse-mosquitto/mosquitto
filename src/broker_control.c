@@ -89,6 +89,9 @@ static int broker__process_list_plugins(struct mosquitto_control_cmd *cmd)
 
 	admin_clientid = mosquitto_client_id(cmd->client);
 	admin_username = mosquitto_client_username(cmd->client);
+	if(admin_username == NULL){
+		admin_username = "";
+	}
 	mosquitto_log_printf(MOSQ_LOG_INFO, "Broker: %s/%s | listPlugins",
 			admin_clientid, admin_username);
 
@@ -178,6 +181,9 @@ static int broker__process_list_listeners(struct mosquitto_control_cmd *cmd)
 
 	admin_clientid = mosquitto_client_id(cmd->client);
 	admin_username = mosquitto_client_username(cmd->client);
+	if(admin_username == NULL){
+		admin_username = "";
+	}
 	mosquitto_log_printf(MOSQ_LOG_INFO, "Broker: %s/%s | listListeners",
 			admin_clientid, admin_username);
 
