@@ -37,7 +37,16 @@ do_test(["-D"], 1, response="Error: -D argument given but password file or usern
 do_test(["-U"], 1, response="Error: -U argument given but password file missing.")
 do_test(["-D", "pwfile", "bad-username:"], 1, response="Error: Username must not contain the ':' character.")
 do_test(["-D", "pwfile", "bad-username\n"], 1, response="Error: Username must not contain control characters.")
-if platform.system() != 'Windows':
+def args_fit(length):
+    if platform.system() == 'Windows':
+        return False
+    try:
+        return os.sysconf("SC_ARG_MAX") > length + 4096
+    except (AttributeError, ValueError, OSError):
+        return True
+
+# The overlong username can only be given on the command line; skip it where arguments are capped below that (QNX: 60 KiB)
+if args_fit(65536):
     do_test(["-D", "pwfile", "a"*65536], 1, response="Error: Username must be less than 65536 characters long.")
 
 do_test(["-c", "file", "username"], 2, response="Error: Passwords do not match.\n", input="not\nmatching\n")
