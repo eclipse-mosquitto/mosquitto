@@ -1007,6 +1007,10 @@ int net__socket_connect(struct mosquitto *mosq, const char *host, uint16_t port,
 static void net__handle_ssl(struct mosquitto *mosq, int ret)
 {
 	int err;
+#ifdef WIN32
+	/* OpenSSL reports socket failures via WSAGetLastError() on Windows */
+	int wsa_err = WSAGetLastError();
+#endif
 
 	err = SSL_get_error(mosq->ssl, ret);
 	if(err == SSL_ERROR_WANT_READ){
@@ -1021,7 +1025,17 @@ static void net__handle_ssl(struct mosquitto *mosq, int ret)
 	}else if(err == SSL_ERROR_SSL){
 		net__print_ssl_error(mosq, "while trying to get the error");
 		errno = EPROTO;
-		/* else if SSL_ERROR_SYSCALL leave errno alone */
+	}else if(err == SSL_ERROR_ZERO_RETURN){
+		/* Peer sent close_notify */
+		errno = COMPAT_ECONNRESET;
+	}else if(err == SSL_ERROR_SYSCALL){
+#ifdef WIN32
+		errno = wsa_err;
+#endif
+		if(errno == 0){
+			/* Unclean EOF with no underlying socket error */
+			errno = COMPAT_ECONNRESET;
+		}
 	}
 	ERR_clear_error();
 #ifdef WIN32
@@ -1038,6 +1052,9 @@ ssize_t net__read(struct mosquitto *mosq, void *buf, size_t count)
 #endif
 	assert(mosq);
 	errno = 0;
+#if defined(WITH_TLS) && defined(WIN32)
+	WSASetLastError(0);
+#endif
 #ifdef WITH_TLS
 	if(mosq->ssl){
 		ERR_clear_error();
@@ -1068,12 +1085,15 @@ ssize_t net__write(struct mosquitto *mosq, const void *buf, size_t count)
 	assert(mosq);
 
 	errno = 0;
+#if defined(WITH_TLS) && defined(WIN32)
+	WSASetLastError(0);
+#endif
 #ifdef WITH_TLS
 	if(mosq->ssl){
 		ERR_clear_error();
 		mosq->want_write = false;
 		ret = SSL_write(mosq->ssl, buf, (int)count);
-		if(ret < 0){
+		if(ret <= 0){
 			net__handle_ssl(mosq, ret);
 		}
 		return (ssize_t )ret;
