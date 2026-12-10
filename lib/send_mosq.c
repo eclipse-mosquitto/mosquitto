@@ -78,7 +78,11 @@ int send__puback(struct mosquitto *mosq, uint16_t mid, uint8_t reason_code, cons
 #else
 	log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s sending PUBACK (m%d, rc%d)", SAFE_PRINT(mosq->id), mid, reason_code);
 #endif
-	util__increment_receive_quota(mosq);
+	/* A rejected PUBLISH (reason code >= 0x80) never consumed receive quota,
+	 * so there is nothing to give back. */
+	if(reason_code < 0x80){
+		util__increment_receive_quota(mosq);
+	}
 	/* We don't use Reason String or User Property yet. */
 	return send__command_with_mid(mosq, CMD_PUBACK, mid, false, reason_code, properties);
 }
@@ -92,7 +96,8 @@ int send__pubcomp(struct mosquitto *mosq, uint16_t mid, const mosquitto_property
 #else
 	log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s sending PUBCOMP (m%d)", SAFE_PRINT(mosq->id), mid);
 #endif
-	util__increment_receive_quota(mosq);
+	/* Receive quota is given back by the caller, and only when a stored
+	 * message was actually completed. */
 	/* We don't use Reason String or User Property yet. */
 	return send__command_with_mid(mosq, CMD_PUBCOMP, mid, false, 0, properties);
 }
@@ -106,9 +111,6 @@ int send__pubrec(struct mosquitto *mosq, uint16_t mid, uint8_t reason_code, cons
 #else
 	log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s sending PUBREC (m%d, rc%d)", SAFE_PRINT(mosq->id), mid, reason_code);
 #endif
-	if(reason_code >= 0x80 && mosq->protocol == mosq_p_mqtt5){
-		util__increment_receive_quota(mosq);
-	}
 	/* We don't use Reason String or User Property yet. */
 	return send__command_with_mid(mosq, CMD_PUBREC, mid, false, reason_code, properties);
 }

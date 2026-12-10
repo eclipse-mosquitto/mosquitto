@@ -118,8 +118,11 @@ int handle__pubrel(struct mosquitto *mosq)
 	rc = db__message_release_incoming(mosq, mid);
 	if(rc == MOSQ_ERR_NOT_FOUND){
 		/* Message not found. Still send a PUBCOMP anyway because this could be
-		 * due to a repeated PUBREL after a client has reconnected. */
-	}else if(rc != MOSQ_ERR_SUCCESS){
+		 * due to a repeated PUBREL after a client has reconnected. No receive
+		 * quota was consumed for this mid, so none is given back. */
+	}else if(rc == MOSQ_ERR_SUCCESS){
+		util__increment_receive_quota(mosq);
+	}else{
 		return rc;
 	}
 
@@ -130,6 +133,7 @@ int handle__pubrel(struct mosquitto *mosq)
 #else
 	log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s received PUBREL (Mid: %d)", SAFE_PRINT(mosq->id), mid);
 
+	util__increment_receive_quota(mosq);
 	rc = send__pubcomp(mosq, mid, NULL);
 	if(rc){
 		message__remove(mosq, mid, mosq_md_in, &message, 2);
