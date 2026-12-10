@@ -663,8 +663,15 @@ static int callback_http(
 static void log_wrap(int level, const char *line)
 {
 	char *l = (char *)line;
+	size_t slen;
 	UNUSED(level);
-	l[strlen(line)-1] = '\0'; /* Remove \n */
+	
+	slen = strlen(line);
+	if(slen == 0){
+		return;
+	}
+	
+	l[slen-1] = '\0'; /* Remove \n */
 	log__printf(NULL, MOSQ_LOG_WEBSOCKETS, "%s", l);
 }
 
