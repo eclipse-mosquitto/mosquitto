@@ -1020,6 +1020,54 @@ TEST_F(CtrlShellDynsecTest, GetClient)
 }
 
 
+TEST_F(CtrlShellDynsecTest, GetClientWithLongStrings)
+{
+	mosq_config config{};
+	mosquitto mosq{};
+	const char host[] = "localhost";
+	int port = 1883;
+	char textdescription[301];
+	char response[600];
+	char output[400];
+
+	expect_setup(&config);
+	expect_connect(&mosq, host, port);
+	expect_dynsec(host, port);
+
+	EXPECT_CALL(editline_mock_, readline(t::StrEq("mqtt://localhost:1883|dynsec> ")))
+		.WillOnce(t::Return(strdup("getClient username1")))
+		.WillOnce(t::Return(strdup("exit")));
+
+	expect_connect_and_messages(&mosq);
+	expect_single_lists(&mosq);
+
+	/* Longer than the fixed size buffer previously used when printing values */
+	memset(textdescription, 'a', sizeof(textdescription)-1);
+	textdescription[sizeof(textdescription)-1] = '\0';
+
+	const char request[] = "{\"commands\":[{\"command\":\"getClient\",\"username\":\"username1\"}]}";
+	snprintf(response, sizeof(response),
+			"{\"responses\":[{\"command\":\"getClient\",\"data\":{"
+			"\"client\":{"
+			"\"username\":\"username1\","
+			"\"textdescription\":\"%s\""
+			"}}}]}", textdescription);
+	expect_request_response(&mosq, request, response);
+
+	snprintf(output, sizeof(output), "  %s\n", textdescription);
+	const char *outputs[] = {
+		"Username:",
+		"  username1\n",
+		"Text description:",
+		output,
+		"\n",
+	};
+	expect_outputs(outputs, sizeof(outputs)/sizeof(char *));
+
+	ctrl_shell__main(&config);
+}
+
+
 TEST_F(CtrlShellDynsecTest, GetGroup)
 {
 	mosq_config config{};

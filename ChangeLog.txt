@@ -1,6 +1,10 @@
 2.1.5 - 2026-xx-xx
 ==================
 
+# Security
+- Fix heap buffer overflow in the mosquitto_ctrl shell when printing long
+  values received from a malicious broker.
+
 # Broker
 - Fix bridge notifications not taking the receive-maximum quota into account.
 - Fix incorrect number of messages being sent to a bridge in the case that its
