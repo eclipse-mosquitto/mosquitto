@@ -28,7 +28,7 @@ def do_test():
         listeners = [ ListenerConfig(port=port2) ],
         bridges = [ MQTTBridgeConfig(
             connection="bridge_sample",
-            address=f"localhost:{port1}",
+            address=f"127.0.0.1:{port1}",
             topics=["bridge/# both 1"],
             notifications=True,
             restart_timeout=1,
