@@ -629,6 +629,7 @@ BROKER_EXPORT int mosquitto_property_add_string_pair(mosquitto_property **propli
 		}
 	}
 	if(value){
+		slen_value = strlen(value);
 		if(mosquitto_validate_utf8(value, (int)slen_value)){
 			return MOSQ_ERR_MALFORMED_UTF8;
 		}

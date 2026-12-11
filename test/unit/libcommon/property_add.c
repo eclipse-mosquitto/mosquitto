@@ -307,6 +307,34 @@ static void TEST_add_bad_string_pair(void)
 
 
 /* ========================================================================
+ * BAD UTF-8
+ * ======================================================================== */
+
+
+static void bad_utf8_add_string_pair_helper(const char *name, const char *value)
+{
+	mosquitto_property *proplist = NULL;
+	int rc;
+
+	rc = mosquitto_property_add_string_pair(&proplist, MQTT_PROP_USER_PROPERTY, name, value);
+	CU_ASSERT_EQUAL(rc, MOSQ_ERR_MALFORMED_UTF8);
+	CU_ASSERT_PTR_NULL(proplist);
+}
+
+
+static void TEST_add_bad_utf8_string_pair(void)
+{
+	/* Invalid name */
+	bad_utf8_add_string_pair_helper("\xC0\xC0", "value");
+
+	/* Invalid value */
+	bad_utf8_add_string_pair_helper("key", "\xC0\xC0");
+	bad_utf8_add_string_pair_helper("key", "\xE2\x82");
+	bad_utf8_add_string_pair_helper("key", "new\nline");
+}
+
+
+/* ========================================================================
  * SINGLE ADD
  * ======================================================================== */
 
@@ -794,6 +822,7 @@ int init_property_add_tests(void)
 			|| !CU_add_test(test_suite, "Add bad binary", TEST_add_bad_binary)
 			|| !CU_add_test(test_suite, "Add bad string", TEST_add_bad_string)
 			|| !CU_add_test(test_suite, "Add bad string pair", TEST_add_bad_string_pair)
+			|| !CU_add_test(test_suite, "Add bad UTF-8 string pair", TEST_add_bad_utf8_string_pair)
 			|| !CU_add_test(test_suite, "Add single byte", TEST_add_single_byte)
 			|| !CU_add_test(test_suite, "Add single int16", TEST_add_single_int16)
 			|| !CU_add_test(test_suite, "Add single int32", TEST_add_single_int32)
