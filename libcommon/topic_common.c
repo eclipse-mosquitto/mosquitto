@@ -277,7 +277,8 @@ static int topic_matches_sub(const char *sub, const char *topic, const char *cli
 						&& spos > 0
 						&& sub[-1] == '+'
 						&& sub[0] == '/'
-						&& sub[1] == '#'){
+						&& sub[1] == '#'
+						&& sub[2] == 0){
 					*result = true;
 					return MOSQ_ERR_SUCCESS;
 				}
@@ -449,7 +450,8 @@ static int sub_matches_acl(const char *acl, const char *sub, const char *clienti
 						&& apos > 0
 						&& acl[-1] == '+'
 						&& acl[0] == '/'
-						&& acl[1] == '#'){
+						&& acl[1] == '#'
+						&& acl[2] == 0){
 					*result = true;
 					return MOSQ_ERR_SUCCESS;
 				}
@@ -607,7 +609,7 @@ BROKER_EXPORT int mosquitto_topic_matches_sub2(const char *sub, size_t sublen, c
 						&& spos > 0
 						&& sub[spos-1] == '+'
 						&& sub[spos] == '/'
-						&& spos+1 < sublen
+						&& spos+2 == sublen
 						&& sub[spos+1] == '#'){
 					*result = true;
 					return MOSQ_ERR_SUCCESS;
