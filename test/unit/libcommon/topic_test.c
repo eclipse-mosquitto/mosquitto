@@ -347,6 +347,11 @@ static void TEST_invalid_but_matching(void)
 	no_match_helper(MOSQ_ERR_INVAL, "foo/#", "foo/#");
 	no_match_helper(MOSQ_ERR_INVAL, "foo/+", "foo/bar/#");
 	no_match_helper(MOSQ_ERR_INVAL, "foo/#", "foo/bar/#");
+
+	no_match_helper(MOSQ_ERR_INVAL, "+/#a", "foo");
+	no_match_helper(MOSQ_ERR_INVAL, "foo/+/#a", "foo/bar");
+	no_match_helper(MOSQ_ERR_INVAL, "foo/+/#abc", "foo/bar");
+	no_match_helper(MOSQ_ERR_INVAL, "foo/+/#/baz", "foo/bar");
 }
 
 
@@ -1491,6 +1496,9 @@ static void TEST_sub_match_acl(void)
 	sub_match_test("a/b/c/d/+", "a/b/c/d/e", true, MOSQ_ERR_SUCCESS);
 	sub_match_test("a/b/c/d/", "a/b/c/d/+", false, MOSQ_ERR_SUCCESS);
 	sub_match_test("a/b/c/d/+", "a/b/c/d/", true, MOSQ_ERR_SUCCESS);
+	sub_match_test("+/#a", "foo", false, MOSQ_ERR_INVAL);
+	sub_match_test("foo/+/#a", "foo/bar", false, MOSQ_ERR_INVAL);
+	sub_match_test("foo/+/#/baz", "foo/bar", false, MOSQ_ERR_INVAL);
 }
 
 
