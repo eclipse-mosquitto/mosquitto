@@ -17,11 +17,16 @@ if mosq_test.check_features(["INC_BRIDGE_SUPPORT"]):
     do_test_broker_failure(conf_file, ["bridge_capath string"], port, 3) # Missing bridge config
     do_test_broker_failure(conf_file, ["bridge_certfile string"], port, 3) # Missing bridge config
     do_test_broker_failure(conf_file, ["bridge_keyfile string"], port, 3) # Missing bridge config
+    do_test_broker_failure(conf_file, ["bridge_keyfile_password_file string"], port, 3) # Missing bridge config
     do_test_broker_failure(conf_file, ["bridge_tls_version string"], port, 3) # Missing bridge config
     do_test_broker_failure(conf_file, ["bridge_insecure true"], port, 3, "Error: The 'bridge_insecure' option requires a bridge to be defined first.") # Missing bridge config
 
 do_test_broker_failure(conf_file, [f"listener {port}","certfile"], port, 3) # empty certfile
 do_test_broker_failure(conf_file, [f"listener {port}","keyfile"], port, 3) # empty keyfile
+do_test_broker_failure(conf_file, [f"listener {port}","keyfile_password_file"], port, 3) # empty keyfile_password_file
+do_test_broker_failure(conf_file, [f"listener {port}","keyfile_password_file ./16-config-parse-errors.py"], port, 3) # keyfile_password_file without keyfile
+do_test_broker_failure(conf_file, [f"listener {port}","certfile ../ssl/server.crt","keyfile ../ssl/server-encrypted.key","keyfile_password_file ./16-config-parse-errors.py"], port, 1, with_test_config=False) # wrong key password
+do_test_broker_failure(conf_file, [f"listener {port}","certfile ../ssl/server.crt","keyfile ../ssl/server-encrypted.key","keyfile_password_file ./missing-password-file"], port, 1, with_test_config=False) # missing key password file
 
 do_test_broker_failure(conf_file, [f"listener {port}","certfile ./16-config-parse-errors.py","keyfile ../ssl/server.key"], port, 1, with_test_config=False) # invalid certfile
 do_test_broker_failure(conf_file, [f"listener {port}","certfile ../ssl/server.crt","keyfile ./16-config-parse-errors.py"], port, 1, with_test_config=False) # invalid keyfile

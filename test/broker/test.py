@@ -125,6 +125,7 @@ tests = [
     (1, './07-will-takeover.py'),
 
     (2, './08-ssl-bridge.py'),
+    (1, './08-ssl-bridge-keyfile-password.py'),
     (1, './08-ssl-connect-cert-auth-crl.py'),
     (1, './08-ssl-connect-cert-auth-expired.py'),
     (1, './08-ssl-connect-cert-auth-expired-allowed.py'),
@@ -138,6 +139,7 @@ tests = [
     (1, './08-ssl-connect-no-auth.py'),
     (1, './08-ssl-connect-no-identity.py'),
     (1, './08-ssl-hup-disconnect.py'),
+    (1, './08-ssl-keyfile-password.py'),
     (2, './08-tls-psk-pub.py'),
     (3, './08-tls-psk-bridge.py'),
 

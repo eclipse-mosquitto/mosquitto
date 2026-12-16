@@ -150,6 +150,7 @@ msg_sequence_test:
 08 :
 ifeq ($(WITH_TLS),yes)
 	./08-ssl-bridge.py
+	./08-ssl-bridge-keyfile-password.py
 	./08-ssl-connect-cert-auth-crl.py
 	./08-ssl-connect-cert-auth-expired-allowed.py
 	./08-ssl-connect-cert-auth-expired.py
@@ -163,6 +164,7 @@ ifeq ($(WITH_TLS),yes)
 	./08-ssl-connect-no-auth.py
 	./08-ssl-connect-no-identity.py
 	./08-ssl-hup-disconnect.py
+	./08-ssl-keyfile-password.py
 ifeq ($(WITH_TLS_PSK),yes)
 	./08-tls-psk-pub.py
 	./08-tls-psk-bridge.py

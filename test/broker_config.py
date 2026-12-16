@@ -20,6 +20,7 @@ class ListenerConfig:
     enable_proxy_protocol: Optional[str] = None
     http_dir: Optional[str] = None
     keyfile: Optional[Path] = None
+    keyfile_password_file: Optional[Path] = None
     listener_allow_anonymous: Optional[bool] = None
     listener_auto_id_prefix: Optional[str] = None
     mount_point: Optional[str] = None
@@ -65,6 +66,9 @@ class MQTTBridgeConfig:
     topics: List[str]
     bridge_attempt_unsubscribe: bool = True
     bridge_cafile: Optional[str] = None
+    bridge_certfile: Optional[str] = None
+    bridge_keyfile: Optional[str] = None
+    bridge_keyfile_password_file: Optional[str] = None
     bridge_identity: Optional[str] = None
     bridge_insecure: Optional[bool] = None
     bridge_max_topic_alias: Optional[int] = None

@@ -81,6 +81,10 @@ openssl ca -batch -config openssl.cnf -name CA_signing -revoke client-revoked.cr
 openssl ca -batch -config openssl.cnf -name CA_signing -gencrl -out crl.pem
 rm -f client-revoked.csr
 
+# Server key encrypted with "password", for keyfile_password_file. Same key as
+# server.key, so it matches server.crt.
+openssl rsa -aes256 -in server.key -out server-encrypted.key -passout pass:password
+
 # Valid client key and certificate, encrypted (use "password" as password)
 openssl genrsa -des3 -out client-encrypted.key -passout pass:password 2048
 openssl req -new -key client-encrypted.key -out client-encrypted.csr -config openssl.cnf -subj "${SBASESUBJ}/CN=test client encrypted/" -passin pass:password
