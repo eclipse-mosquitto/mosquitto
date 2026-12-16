@@ -202,6 +202,7 @@ tests = [
     (1, './12-prop-maximum-packet-size-broker.py'),
     (1, './12-prop-maximum-packet-size-publish-qos1.py'),
     (1, './12-prop-maximum-packet-size-publish-qos2.py'),
+    (1, './12-prop-maximum-packet-size-publish-receive-maximum.py'),
     (1, './12-prop-response-topic-correlation-data.py'),
     (1, './12-prop-response-topic.py'),
     (1, './12-prop-server-keepalive.py'),

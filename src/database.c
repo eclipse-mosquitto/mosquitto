@@ -1420,7 +1420,9 @@ static int db__message_write_inflight_out_single(struct mosquitto *context, stru
 				client_msg->data.state = mosq_ms_wait_for_puback;
 				plugin_persist__handle_client_msg_update(context, client_msg);
 			}else if(rc == MOSQ_ERR_OVERSIZE_PACKET){
+				util__increment_send_quota(context);
 				db__message_remove_inflight(context, &context->msgs_out, client_msg);
+				db__fill_inflight_out_from_queue(context);
 			}else{
 				return rc;
 			}
@@ -1433,7 +1435,9 @@ static int db__message_write_inflight_out_single(struct mosquitto *context, stru
 				client_msg->data.state = mosq_ms_wait_for_pubrec;
 				plugin_persist__handle_client_msg_update(context, client_msg);
 			}else if(rc == MOSQ_ERR_OVERSIZE_PACKET){
+				util__increment_send_quota(context);
 				db__message_remove_inflight(context, &context->msgs_out, client_msg);
+				db__fill_inflight_out_from_queue(context);
 			}else{
 				return rc;
 			}

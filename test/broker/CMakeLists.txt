@@ -212,6 +212,7 @@ add_python_test(PY_TEST_NAMES ${PREFIX} 1 "12-prop-assigned-client-identifier.py
 add_python_test(PY_TEST_NAMES ${PREFIX} 1 "12-prop-maximum-packet-size-broker.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 1 "12-prop-maximum-packet-size-publish-qos1.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 1 "12-prop-maximum-packet-size-publish-qos2.py")
+add_python_test(PY_TEST_NAMES ${PREFIX} 1 "12-prop-maximum-packet-size-publish-receive-maximum.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 1 "12-prop-response-topic-correlation-data.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 1 "12-prop-response-topic.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 1 "12-prop-server-keepalive.py")

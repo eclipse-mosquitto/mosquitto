@@ -5,6 +5,10 @@
 - Fix bridge notifications not taking the receive-maximum quota into account.
 - Fix incorrect number of messages being sent to a bridge in the case that its
   receive-maximum was reduced when it reconnected.
+- Fix QoS 1 and QoS 2 messages that were dropped because they were larger than
+  the client's maximum-packet-size not returning their send quota. This could
+  cause a client or bridge to stop receiving QoS 1 and QoS 2 messages until it
+  reconnected. Closes #3851. Closes #3877.
 
 # libcommon
 - Fix out of bounds read on mosquitto_trimblanks empty string.
