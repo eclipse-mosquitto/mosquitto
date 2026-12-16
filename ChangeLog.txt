@@ -6,6 +6,11 @@
 - Fix incorrect number of messages being sent to a bridge in the case that its
   receive-maximum was reduced when it reconnected.
 
+# Dynamic security plugin
+- Fix use after free if a getGroup or verbose listGroups command was followed
+  by a deleteClient command for a member of that group in the same request.
+  Closes #3783.
+
 # libcommon
 - Fix out of bounds read on mosquitto_trimblanks empty string.
 - Fix mosquitto_fgets incorrectly incrementing its counter on failure.

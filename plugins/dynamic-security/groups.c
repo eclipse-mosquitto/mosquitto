@@ -760,7 +760,7 @@ static cJSON *add_group_to_json(struct dynsec__group *group)
 		}
 		cJSON_AddItemToArray(j_clientlist, j_client);
 
-		jtmp = cJSON_CreateStringReference(clientlist->client->username);
+		jtmp = cJSON_CreateString(clientlist->client->username);
 		if(jtmp == NULL){
 			cJSON_Delete(j_group);
 			return NULL;
