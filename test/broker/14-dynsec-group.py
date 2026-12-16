@@ -106,6 +106,25 @@ remove_client_from_group_response = {'responses':[{'command': 'removeGroupClient
 delete_group_command = {"commands": [{"command":"deleteGroup", "groupname":"group_two", "correlationData":"5678"}]}
 delete_group_response = {'responses':[{"command":"deleteGroup", "correlationData":"5678"}]}
 
+create_client3_command = { "commands": [{
+            "command": "createClient", "username": "user_three",
+            "password": "password", "correlationData": "6" }]}
+create_client3_response = {'responses':[{"command":"createClient","correlationData":"6"}]}
+
+add_client3_to_group_command = {"commands": [{"command":"addGroupClient", "username":"user_three",
+            "groupname": "group_one", "correlationData":"1236"}]}
+add_client3_to_group_response = {'responses':[{'command': 'addGroupClient', 'correlationData': '1236'}]}
+
+# The getGroup response must not be affected by deleting a group member later
+# in the same batch.
+get_group_delete_client_command = { "commands": [
+            {"command": "getGroup", "groupname":"group_one"},
+            {"command": "deleteClient", "username":"user_three", "correlationData":"7"}]}
+get_group_delete_client_response = {'responses':[{'command': 'getGroup', 'data': {'group': {'groupname': 'group_one',
+    'textname':'Name', 'textdescription':'description', 'clients': [{"username":"user_one"}, {"username":"user_three"}, {"username":"user_two"}], 'roles': [{'rolename':'basic'}]
+        }}},
+    {'command': 'deleteClient', 'correlationData': '7'}]}
+
 
 rc = 1
 connect_packet = mqtt_packets.gen_connect("ctrl-test", username="admin", password="admin")
@@ -182,7 +201,12 @@ try:
     # Delete group entirely
     command_check(sock, delete_group_command, delete_group_response)
 
-    check_details(sock, 3, 1, 2, 12)
+    # Get group and delete one of its clients in the same batch
+    command_check(sock, create_client3_command, create_client3_response)
+    command_check(sock, add_client3_to_group_command, add_client3_to_group_response)
+    command_check(sock, get_group_delete_client_command, get_group_delete_client_response)
+
+    check_details(sock, 3, 1, 2, 15)
 
     rc = broker_terminate_rc
 
