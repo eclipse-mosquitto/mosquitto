@@ -361,7 +361,7 @@ static int check_access(struct mosquitto__listener *listener, struct MHD_Connect
 	context.username = MHD_basic_auth_get_username_password(connection, &context.password);
 
 	/* Authentication */
-	auth_rc = mosquitto_basic_auth(&context);
+	auth_rc = mosquitto_basic_auth(&context, NULL);
 	if(auth_rc == MOSQ_ERR_SUCCESS){
 		acl_rc = mosquitto_acl_check(&context, url, 0, NULL, 0, false, NULL, MOSQ_ACL_READ);
 	}

@@ -8,6 +8,7 @@ set(PLUGINS
     auth_plugin_extended_reauth
     auth_plugin_extended_single
     auth_plugin_extended_single2
+    auth_plugin_connect_properties
     auth_plugin_id_change
     auth_plugin_msg_params
     auth_plugin_publish

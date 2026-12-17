@@ -28,7 +28,7 @@ Contributors:
 #include "utlist.h"
 
 
-static int plugin__basic_auth(struct mosquitto__security_options *opts, struct mosquitto *context)
+static int plugin__basic_auth(struct mosquitto__security_options *opts, struct mosquitto *context, const mosquitto_property *properties)
 {
 	struct mosquitto_evt_basic_auth event_data;
 	struct mosquitto__callback *cb_base, *cb_next;
@@ -41,6 +41,7 @@ static int plugin__basic_auth(struct mosquitto__security_options *opts, struct m
 		event_data.username = context->username;
 		event_data.password = context->password;
 		event_data.password_len = context->password_len;
+		event_data.properties = properties;
 		rc = cb_base->cb(MOSQ_EVT_BASIC_AUTH, &event_data, cb_base->userdata);
 		if(rc == MOSQ_ERR_PLUGIN_IGNORE){
 			/* Do nothing, this is as if the plugin doesn't exist */
@@ -54,14 +55,14 @@ static int plugin__basic_auth(struct mosquitto__security_options *opts, struct m
 }
 
 
-int mosquitto_basic_auth(struct mosquitto *context)
+int mosquitto_basic_auth(struct mosquitto *context, const mosquitto_property *properties)
 {
 	int rc;
 	bool plugin_used = false;
 
 	/* Global plugins */
 	if(db.config->security_options.plugin_callbacks.basic_auth){
-		rc = plugin__basic_auth(&db.config->security_options, context);
+		rc = plugin__basic_auth(&db.config->security_options, context, properties);
 
 		if(rc == MOSQ_ERR_PLUGIN_IGNORE){
 			/* Do nothing */
@@ -73,7 +74,7 @@ int mosquitto_basic_auth(struct mosquitto *context)
 	}
 
 	if(context->listener && context->listener->security_options->plugin_callbacks.basic_auth){
-		rc = plugin__basic_auth(context->listener->security_options, context);
+		rc = plugin__basic_auth(context->listener->security_options, context, properties);
 
 		if(rc == MOSQ_ERR_PLUGIN_IGNORE){
 			/* Do nothing */

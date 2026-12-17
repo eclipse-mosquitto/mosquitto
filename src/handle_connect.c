@@ -1131,7 +1131,6 @@ int handle__connect(struct mosquitto *context)
 
 	mosquitto_property_read_string(properties, MQTT_PROP_AUTHENTICATION_METHOD, &context->auth_method, false);
 	mosquitto_property_read_binary(properties, MQTT_PROP_AUTHENTICATION_DATA, &auth_data, &auth_data_len, false);
-	mosquitto_property_free_all(&properties);
 
 	if(auth_data && !context->auth_method){
 		send__connack(context, 0, MQTT_RC_PROTOCOL_ERROR, NULL);
@@ -1214,6 +1213,7 @@ int handle__connect(struct mosquitto *context)
 	will_struct = NULL;
 
 	if(context->auth_method){
+		mosquitto_property_free_all(&properties);
 		rc = mosquitto_security_auth_start(context, false, auth_data, auth_data_len, &auth_data_out, &auth_data_out_len);
 		mosquitto_FREE(auth_data);
 		if(rc == MOSQ_ERR_SUCCESS){
@@ -1247,7 +1247,8 @@ int handle__connect(struct mosquitto *context)
 		}else
 #endif
 		{
-			rc = mosquitto_basic_auth(context);
+			rc = mosquitto_basic_auth(context, properties);
+			mosquitto_property_free_all(&properties);
 			switch(rc){
 				case MOSQ_ERR_SUCCESS:
 					break;
@@ -1286,6 +1287,7 @@ int handle__connect(struct mosquitto *context)
 					break;
 			}
 		}
+		mosquitto_property_free_all(&properties);
 		return connect__on_authorised(context, NULL, 0);
 	}
 

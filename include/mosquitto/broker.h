@@ -202,6 +202,11 @@ struct mosquitto_evt_basic_auth {
 		void *future2[4];
 		struct {
 			uint16_t password_len;
+			/* The properties of the CONNECT packet, for MQTT v5 clients. This is
+			 * NULL if there are no properties, or if the check was not started by
+			 * a CONNECT packet, e.g. when clients are checked again after a config
+			 * reload. Only valid during the callback. */
+			const mosquitto_property *properties;
 		};
 	};
 };
