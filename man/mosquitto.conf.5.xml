@@ -1174,6 +1174,36 @@ log_timestamp_format %Y-%m-%dT%H:%M:%S
 				</listitem>
 			</varlistentry>
 			<varlistentry>
+				<term><option>plugin_load</option> <replaceable>name</replaceable> <replaceable>file path</replaceable></term>
+				<listitem>
+					<para>
+						Load an external module and give it a name, without
+						attaching it to a listener. The
+						<replaceable>name</replaceable> must be unique, and is used
+						with the <option>plugin_use</option> option to attach the
+						plugin to one or more listeners. Any
+						<option>plugin_opt_*</option> options that follow are passed
+						to this plugin.
+					</para>
+					<para>For example, to use the same plugin on two out of three
+						listeners:</para>
+					<programlisting language="config">
+plugin_load myplugin /path/to/plugin.so
+plugin_opt_example value
+
+listener 1883
+plugin_use myplugin
+
+listener 1884
+
+listener 1885
+plugin_use myplugin</programlisting>
+					<para>Can be specified multiple times to load multiple
+						plugins.</para>
+					<para>Not currently reloaded on reload signal.</para>
+				</listitem>
+			</varlistentry>
+			<varlistentry>
 				<term><option>psk_file</option> <replaceable>file path</replaceable></term>
 				<listitem>
 					<para>Set the path to a pre-shared-key file. This option
@@ -1620,6 +1650,21 @@ accept_protocol_versions 3, 4</programlisting>
 							messages that are published in the topic hierarchy
 							<replaceable>example</replaceable> and below.</para>
 						<para>Not reloaded on reload signal.</para>
+					</listitem>
+				</varlistentry>
+				<varlistentry>
+					<term><option>plugin_use</option> <replaceable>name</replaceable></term>
+					<listitem>
+						<para>
+							Use a plugin with the current listener. The
+							<replaceable>name</replaceable> must be the name of a plugin
+							that was loaded with <option>plugin_load</option> earlier in
+							the configuration file. The same plugin can be used with
+							multiple listeners.
+						</para>
+						<para>Must be placed after a <option>listener</option>
+							option.</para>
+						<para>Not currently reloaded on reload signal.</para>
 					</listitem>
 				</varlistentry>
 				<varlistentry>
