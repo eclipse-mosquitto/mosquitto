@@ -77,12 +77,21 @@ int keepalive__init(void)
 {
 #ifndef WITH_OLD_KEEPALIVE
 	struct mosquitto *context, *ctxt_tmp;
+	int max_keepalive = db.config->max_keepalive;
 
-	if(db.config->max_keepalive <= 0){
-		keepalive_list_max = (UINT16_MAX * 3)/2 + 1;
+	if(max_keepalive <= 0){
+		max_keepalive = UINT16_MAX;
 	}else{
-		keepalive_list_max = (db.config->max_keepalive * 3)/2 + 1;
+		/* If max_keepalive was reduced on reload, existing clients may have a
+		 * longer keepalive than the new limit. The list must be big enough for
+		 * them, otherwise they would be expired early. */
+		HASH_ITER(hh_sock, db.contexts_by_sock, context, ctxt_tmp){
+			if(!context->bridge && context->keepalive > max_keepalive){
+				max_keepalive = context->keepalive;
+			}
+		}
 	}
+	keepalive_list_max = (max_keepalive * 3)/2 + 1;
 	keepalive_list = mosquitto_calloc((size_t)keepalive_list_max, sizeof(struct mosquitto *));
 	if(keepalive_list == NULL){
 		log__printf(NULL, MOSQ_LOG_ERR, "Error: Out of memory.");

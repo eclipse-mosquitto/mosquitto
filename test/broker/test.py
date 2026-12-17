@@ -18,6 +18,7 @@ tests = [
     (2, './01-connect-listener-allow-anonymous.py'),
     (1, './01-connect-max-connections.py'),
     (1, './01-connect-max-keepalive.py'),
+    (1, './01-connect-reload-global-options.py'),
     (1, './01-connect-take-over.py'),
     (1, './01-connect-uname-no-password-denied.py'),
     (1, './01-connect-uname-or-anon.py'),
