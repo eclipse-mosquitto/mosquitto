@@ -185,6 +185,7 @@ endif
 	./09-plugin-auth-acl-pub-prop.py
 	./09-plugin-auth-acl-sub-denied.py
 	./09-plugin-auth-acl-sub.py
+	./09-plugin-auth-connect-properties.py
 	./09-plugin-auth-context-params.py
 	./09-plugin-auth-defer-unpwd-fail.py
 	./09-plugin-auth-defer-unpwd-success.py

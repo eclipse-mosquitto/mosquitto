@@ -156,6 +156,7 @@ tests = [
     (1, './09-plugin-auth-acl-pub-prop.py'),
     (1, './09-plugin-auth-acl-sub-denied.py'),
     (1, './09-plugin-auth-acl-sub.py'),
+    (1, './09-plugin-auth-connect-properties.py'),
     (1, './09-plugin-auth-context-params.py'),
     (1, './09-plugin-auth-defer-unpwd-fail.py'),
     (1, './09-plugin-auth-defer-unpwd-success.py'),
