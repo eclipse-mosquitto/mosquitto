@@ -706,6 +706,11 @@ static void config__copy(struct mosquitto__config *src, struct mosquitto__config
 	dest->clientid_prefixes = src->clientid_prefixes;
 
 	dest->connection_messages = src->connection_messages;
+	dest->enable_control_api = src->enable_control_api;
+
+	dest->global_max_clients = src->global_max_clients;
+	dest->global_max_connections = src->global_max_connections;
+
 	dest->log_dest = src->log_dest;
 	dest->log_facility = src->log_facility;
 	dest->log_type = src->log_type;
@@ -717,6 +722,12 @@ static void config__copy(struct mosquitto__config *src, struct mosquitto__config
 	mosquitto_FREE(dest->log_file);
 	dest->log_file = src->log_file;
 
+	dest->max_inflight_bytes = src->max_inflight_bytes;
+	dest->max_inflight_messages = src->max_inflight_messages;
+	dest->max_keepalive = src->max_keepalive;
+	dest->max_packet_size = src->max_packet_size;
+	dest->max_queued_bytes = src->max_queued_bytes;
+	dest->max_queued_messages = src->max_queued_messages;
 	dest->message_size_limit = src->message_size_limit;
 
 	dest->persistence = src->persistence;
@@ -734,6 +745,9 @@ static void config__copy(struct mosquitto__config *src, struct mosquitto__config
 
 
 	dest->queue_qos0_messages = src->queue_qos0_messages;
+	dest->retain_available = src->retain_available;
+	dest->retain_expiry_interval = src->retain_expiry_interval;
+	dest->set_tcp_nodelay = src->set_tcp_nodelay;
 	dest->sys_interval = src->sys_interval;
 	dest->upgrade_outgoing_qos = src->upgrade_outgoing_qos;
 
