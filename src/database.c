@@ -61,7 +61,15 @@ bool db__ready_for_flight(struct mosquitto *context, enum mosquitto_msg_directio
 		}
 		valid_bytes = ((msgs->inflight_bytes - (ssize_t)db.config->max_inflight_bytes) < (ssize_t)db.config->max_queued_bytes);
 		if(dir == mosq_md_out){
-			valid_count = context->out_packet_count < db.config->max_queued_messages;
+			if(context->state == mosq_cs_active){
+				valid_count = context->out_packet_count < db.config->max_queued_messages;
+			}else{
+				/* Messages are only moved to the packet queue once the
+				 * client is active, so out_packet_count does not grow for
+				 * e.g. a bridge that is still waiting for CONNACK. Count the
+				 * messages that are waiting in the inflight list instead. */
+				valid_count = msgs->inflight_count < db.config->max_queued_messages;
+			}
 		}else{
 			valid_count = msgs->inflight_count - msgs->inflight_maximum < db.config->max_queued_messages;
 		}
