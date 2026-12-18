@@ -101,6 +101,7 @@ tests = [
     (1, './06-bridge-no-local.py'),
     (2, './06-bridge-outgoing-retain.py'),
     (2, './06-bridge-per-listener-settings.py'),
+    (2, './06-bridge-queue-limit-not-active.py'),
     (2, './06-bridge-reconnect-local-out.py'),
     (2, './06-bridge-remote-shutdown.py'),
     (2, './06-bridge-config-reload.py'),
