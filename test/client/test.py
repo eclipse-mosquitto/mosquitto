@@ -44,6 +44,7 @@ tests = [
     (2, './03-publish-socks-no-auth.py'),
     (1, './03-publish-stdin-file.py'),
     (1, './03-publish-stdin-line.py'),
+    (1, './03-publish-stdin-line-delayed-ack.py'),
 
     (1, './04-rr-argv-errors-tls-psk.py'),
     (1, './04-rr-argv-errors-tls.py'),
