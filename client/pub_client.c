@@ -332,7 +332,10 @@ static int pub_stdin_line_loop(struct mosquitto *mosq)
 			nanosleep(&ts, NULL);
 #endif
 		}
-	}while(stdin_finished == false);
+		/* Once stdin is finished, keep waiting until the last message has been
+		 * acknowledged and the disconnect has completed, otherwise messages still
+		 * in flight or queued are dropped. */
+	}while(stdin_finished == false || status == STATUS_WAITING || status == STATUS_CONNACK_RECVD);
 	mosquitto_loop_stop(mosq, false);
 
 	if(status == STATUS_DISCONNECTED){
