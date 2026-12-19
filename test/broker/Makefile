@@ -145,6 +145,7 @@ msg_sequence_test:
 	./07-will-properties.py
 	./07-will-qos0.py
 	./07-will-reconnect-1273.py
+	./07-will-second-connect.py
 	./07-will-takeover.py
 
 08 :

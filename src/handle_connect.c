@@ -1077,8 +1077,9 @@ int handle__connect(struct mosquitto *context)
 	if(context->state != mosq_cs_new){
 		log__printf(NULL, MOSQ_LOG_NOTICE, "Bad client %s:%d sending multiple CONNECT messages.",
 				context->address, context->remote_port);
-		rc = MOSQ_ERR_PROTOCOL;
-		goto handle_connect_error;
+		/* Don't use handle_connect_error, that would clear the will and
+		 * session of the already connected client. */
+		return MOSQ_ERR_PROTOCOL;
 	}
 
 #ifdef WITH_TLS

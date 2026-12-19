@@ -122,6 +122,7 @@ tests = [
     (1, './07-will-properties.py'),
     (1, './07-will-qos0.py'),
     (1, './07-will-reconnect-1273.py'),
+    (1, './07-will-second-connect.py'),
     (1, './07-will-takeover.py'),
 
     (2, './08-ssl-bridge.py'),
