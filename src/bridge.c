@@ -1135,6 +1135,8 @@ void bridge_check(void)
 							if(context->adns->ar_result){
 								freeaddrinfo(context->adns->ar_result);
 							}
+							struct addrinfo *ar_request = (struct addrinfo *)context->adns->ar_request;
+							mosquitto_FREE(ar_request);
 							mosquitto_FREE(context->adns);
 							context->bridge->restart_t = 0;
 						}
