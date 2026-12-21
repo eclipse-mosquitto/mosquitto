@@ -5,6 +5,9 @@
 - Fix bridge notifications not taking the receive-maximum quota into account.
 - Fix incorrect number of messages being sent to a bridge in the case that its
   receive-maximum was reduced when it reconnected.
+- Fix retained messages received over a bridge, and bridge notifications, not
+  being sent to later subscribers when per_listener_settings is true.
+  Closes #3844.
 
 # libcommon
 - Fix out of bounds read on mosquitto_trimblanks empty string.
