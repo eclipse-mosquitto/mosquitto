@@ -37,7 +37,7 @@ static char *fix_name(char *name)
 		name = strrchr(name, '\\') + 1;
 	}
 	len = strlen(name);
-	if(!strcasecmp(&name[len-4], ".exe")){
+	if(len >= 4 && !strcasecmp(&name[len-4], ".exe")){
 		name[len-4] = '\0';
 	}
 
