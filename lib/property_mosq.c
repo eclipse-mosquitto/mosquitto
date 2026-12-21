@@ -48,11 +48,14 @@ static int property__read(struct mosquitto__packet_in *packet, uint32_t *len, mo
 		return MOSQ_ERR_INVAL;
 	}
 
-	rc = packet__read_varint(packet, &property_identifier, NULL);
+	rc = packet__read_varint(packet, &property_identifier, &byte_count);
 	if(rc){
 		return rc;
 	}
-	*len -= mosquitto_varint_bytes(property_identifier);
+	if(*len < byte_count){
+		return MOSQ_ERR_MALFORMED_PACKET;
+	}
+	*len -= byte_count;
 
 	memset(property, 0, sizeof(mosquitto_property));
 
@@ -67,6 +70,9 @@ static int property__read(struct mosquitto__packet_in *packet, uint32_t *len, mo
 		case MQTT_PROP_WILDCARD_SUB_AVAILABLE:
 		case MQTT_PROP_SUBSCRIPTION_ID_AVAILABLE:
 		case MQTT_PROP_SHARED_SUB_AVAILABLE:
+			if(*len < 1){
+				return MOSQ_ERR_MALFORMED_PACKET;
+			}
 			rc = packet__read_byte(packet, &byte);
 			if(rc){
 				return rc;
@@ -80,6 +86,9 @@ static int property__read(struct mosquitto__packet_in *packet, uint32_t *len, mo
 		case MQTT_PROP_RECEIVE_MAXIMUM:
 		case MQTT_PROP_TOPIC_ALIAS_MAXIMUM:
 		case MQTT_PROP_TOPIC_ALIAS:
+			if(*len < 2){
+				return MOSQ_ERR_MALFORMED_PACKET;
+			}
 			rc = packet__read_uint16(packet, &uint16);
 			if(rc){
 				return rc;
@@ -93,6 +102,9 @@ static int property__read(struct mosquitto__packet_in *packet, uint32_t *len, mo
 		case MQTT_PROP_SESSION_EXPIRY_INTERVAL:
 		case MQTT_PROP_WILL_DELAY_INTERVAL:
 		case MQTT_PROP_MAXIMUM_PACKET_SIZE:
+			if(*len < 4){
+				return MOSQ_ERR_MALFORMED_PACKET;
+			}
 			rc = packet__read_uint32(packet, &uint32);
 			if(rc){
 				return rc;
@@ -107,6 +119,9 @@ static int property__read(struct mosquitto__packet_in *packet, uint32_t *len, mo
 			if(rc){
 				return rc;
 			}
+			if(*len < byte_count){
+				return MOSQ_ERR_MALFORMED_PACKET;
+			}
 			*len -= byte_count;
 			property->value.varint = varint;
 			property->property_type = MQTT_PROP_TYPE_VARINT;
@@ -119,9 +134,16 @@ static int property__read(struct mosquitto__packet_in *packet, uint32_t *len, mo
 		case MQTT_PROP_RESPONSE_INFORMATION:
 		case MQTT_PROP_SERVER_REFERENCE:
 		case MQTT_PROP_REASON_STRING:
+			if(*len < 2){
+				return MOSQ_ERR_MALFORMED_PACKET;
+			}
 			rc = packet__read_string(packet, &str1, &slen1);
 			if(rc){
 				return rc;
+			}
+			if(*len - 2 < slen1){
+				mosquitto_FREE(str1);
+				return MOSQ_ERR_MALFORMED_PACKET;
 			}
 			*len = (*len) - 2 - slen1; /* uint16, string len */
 			property->value.s.v = str1;
@@ -131,9 +153,16 @@ static int property__read(struct mosquitto__packet_in *packet, uint32_t *len, mo
 
 		case MQTT_PROP_AUTHENTICATION_DATA:
 		case MQTT_PROP_CORRELATION_DATA:
+			if(*len < 2){
+				return MOSQ_ERR_MALFORMED_PACKET;
+			}
 			rc = packet__read_binary(packet, (uint8_t **)&str1, &slen1);
 			if(rc){
 				return rc;
+			}
+			if(*len - 2 < slen1){
+				mosquitto_FREE(str1);
+				return MOSQ_ERR_MALFORMED_PACKET;
 			}
 			*len = (*len) - 2 - slen1; /* uint16, binary len */
 			property->value.bin.v = str1;
@@ -142,16 +171,32 @@ static int property__read(struct mosquitto__packet_in *packet, uint32_t *len, mo
 			break;
 
 		case MQTT_PROP_USER_PROPERTY:
+			if(*len < 2){
+				return MOSQ_ERR_MALFORMED_PACKET;
+			}
 			rc = packet__read_string(packet, &str1, &slen1);
 			if(rc){
 				return rc;
 			}
+			if(*len - 2 < slen1){
+				mosquitto_FREE(str1);
+				return MOSQ_ERR_MALFORMED_PACKET;
+			}
 			*len = (*len) - 2 - slen1; /* uint16, string len */
 
+			if(*len < 2){
+				mosquitto_FREE(str1);
+				return MOSQ_ERR_MALFORMED_PACKET;
+			}
 			rc = packet__read_string(packet, &str2, &slen2);
 			if(rc){
 				mosquitto_FREE(str1);
 				return rc;
+			}
+			if(*len - 2 < slen2){
+				mosquitto_FREE(str1);
+				mosquitto_FREE(str2);
+				return MOSQ_ERR_MALFORMED_PACKET;
 			}
 			*len = (*len) - 2 - slen2; /* uint16, string len */
 

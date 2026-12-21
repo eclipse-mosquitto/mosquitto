@@ -43,7 +43,7 @@ Contributors:
 int packet__read_byte(struct mosquitto__packet_in *packet, uint8_t *byte)
 {
 	assert(packet);
-	if(packet->pos+1 > packet->remaining_length){
+	if(packet->pos >= packet->remaining_length){
 		return MOSQ_ERR_MALFORMED_PACKET;
 	}
 
@@ -67,7 +67,7 @@ void packet__write_byte(struct mosquitto__packet *packet, uint8_t byte)
 int packet__read_bytes(struct mosquitto__packet_in *packet, void *bytes, uint32_t count)
 {
 	assert(packet);
-	if(packet->pos+count > packet->remaining_length){
+	if(packet->pos > packet->remaining_length || count > packet->remaining_length - packet->pos){
 		return MOSQ_ERR_MALFORMED_PACKET;
 	}
 
@@ -107,7 +107,7 @@ int packet__read_binary(struct mosquitto__packet_in *packet, uint8_t **data, uin
 		return MOSQ_ERR_SUCCESS;
 	}
 
-	if(packet->pos+slen > packet->remaining_length){
+	if(packet->pos > packet->remaining_length || slen > packet->remaining_length - packet->pos){
 		return MOSQ_ERR_MALFORMED_PACKET;
 	}
 
@@ -160,7 +160,7 @@ int packet__read_uint16(struct mosquitto__packet_in *packet, uint16_t *word)
 	uint16_t val;
 
 	assert(packet);
-	if(packet->pos+2 > packet->remaining_length){
+	if(packet->pos > packet->remaining_length || packet->remaining_length - packet->pos < 2){
 		return MOSQ_ERR_MALFORMED_PACKET;
 	}
 
@@ -190,7 +190,7 @@ int packet__read_uint32(struct mosquitto__packet_in *packet, uint32_t *word)
 	uint32_t val = 0;
 
 	assert(packet);
-	if(packet->pos+4 > packet->remaining_length){
+	if(packet->pos > packet->remaining_length || packet->remaining_length - packet->pos < 4){
 		return MOSQ_ERR_MALFORMED_PACKET;
 	}
 

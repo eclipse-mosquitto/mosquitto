@@ -469,6 +469,122 @@ static void TEST_truncated(void)
 }
 
 
+static void TEST_proplen_underflow(void)
+{
+	struct mosquitto__packet_in packet;
+	mosquitto_property *properties = NULL;
+	uint8_t payload[16];
+	int rc;
+
+	/* Byte property exceeding declared proplen (proplen=1, needs 2) */
+	memset(&packet, 0, sizeof(struct mosquitto__packet_in));
+	memset(payload, 0, sizeof(payload));
+	payload[0] = 1;
+	payload[1] = MQTT_PROP_PAYLOAD_FORMAT_INDICATOR;
+	payload[2] = 1;
+	payload[3] = MQTT_PROP_PAYLOAD_FORMAT_INDICATOR;
+	payload[4] = 0;
+	packet.payload = payload;
+	packet.remaining_length = 5;
+	rc = property__read_all(CMD_PUBLISH, &packet, &properties);
+	CU_ASSERT_EQUAL(rc, MOSQ_ERR_MALFORMED_PACKET);
+	CU_ASSERT_PTR_EQUAL(properties, NULL);
+
+	/* Uint16 property exceeding declared proplen (proplen=2, needs 3) */
+	memset(&packet, 0, sizeof(struct mosquitto__packet_in));
+	memset(payload, 0, sizeof(payload));
+	payload[0] = 2;
+	payload[1] = MQTT_PROP_RECEIVE_MAXIMUM;
+	payload[2] = 0;
+	payload[3] = 10;
+	packet.payload = payload;
+	packet.remaining_length = 4;
+	rc = property__read_all(CMD_CONNECT, &packet, &properties);
+	CU_ASSERT_EQUAL(rc, MOSQ_ERR_MALFORMED_PACKET);
+	CU_ASSERT_PTR_EQUAL(properties, NULL);
+
+	/* Uint32 property exceeding declared proplen (proplen=3, needs 5) */
+	memset(&packet, 0, sizeof(struct mosquitto__packet_in));
+	memset(payload, 0, sizeof(payload));
+	payload[0] = 3;
+	payload[1] = MQTT_PROP_SESSION_EXPIRY_INTERVAL;
+	payload[2] = 0;
+	payload[3] = 0;
+	payload[4] = 0;
+	payload[5] = 60;
+	packet.payload = payload;
+	packet.remaining_length = 6;
+	rc = property__read_all(CMD_CONNECT, &packet, &properties);
+	CU_ASSERT_EQUAL(rc, MOSQ_ERR_MALFORMED_PACKET);
+	CU_ASSERT_PTR_EQUAL(properties, NULL);
+
+	/* Varint property exceeding declared proplen (proplen=2, needs 3) */
+	memset(&packet, 0, sizeof(struct mosquitto__packet_in));
+	memset(payload, 0, sizeof(payload));
+	payload[0] = 2;
+	payload[1] = MQTT_PROP_SUBSCRIPTION_IDENTIFIER;
+	payload[2] = 0x80;
+	payload[3] = 0x01;
+	packet.payload = payload;
+	packet.remaining_length = 4;
+	rc = property__read_all(CMD_PUBLISH, &packet, &properties);
+	CU_ASSERT_EQUAL(rc, MOSQ_ERR_MALFORMED_PACKET);
+	CU_ASSERT_PTR_EQUAL(properties, NULL);
+
+	/* String property exceeding declared proplen (proplen=4, needs 5) */
+	memset(&packet, 0, sizeof(struct mosquitto__packet_in));
+	memset(payload, 0, sizeof(payload));
+	payload[0] = 4;
+	payload[1] = MQTT_PROP_CONTENT_TYPE;
+	payload[2] = 0x00;
+	payload[3] = 0x02;
+	payload[4] = 'a';
+	payload[5] = 'b';
+	packet.payload = payload;
+	packet.remaining_length = 6;
+	rc = property__read_all(CMD_PUBLISH, &packet, &properties);
+	CU_ASSERT_EQUAL(rc, MOSQ_ERR_MALFORMED_PACKET);
+	CU_ASSERT_PTR_EQUAL(properties, NULL);
+
+	/* Binary property exceeding declared proplen (proplen=4, needs 5) */
+	memset(&packet, 0, sizeof(struct mosquitto__packet_in));
+	memset(payload, 0, sizeof(payload));
+	payload[0] = 4;
+	payload[1] = MQTT_PROP_CORRELATION_DATA;
+	payload[2] = 0x00;
+	payload[3] = 0x02;
+	payload[4] = 0x01;
+	payload[5] = 0x02;
+	packet.payload = payload;
+	packet.remaining_length = 6;
+	rc = property__read_all(CMD_PUBLISH, &packet, &properties);
+	CU_ASSERT_EQUAL(rc, MOSQ_ERR_MALFORMED_PACKET);
+	CU_ASSERT_PTR_EQUAL(properties, NULL);
+
+	/* User property exceeding declared proplen on second string (proplen=7, needs 8) */
+	memset(&packet, 0, sizeof(struct mosquitto__packet_in));
+	memset(payload, 0, sizeof(payload));
+	payload[0] = 7;
+	payload[1] = MQTT_PROP_USER_PROPERTY;
+	payload[2] = 0x00;
+	payload[3] = 0x01;
+	payload[4] = 'k';
+	payload[5] = 0x00;
+	payload[6] = 0x02;
+	payload[7] = 'v';
+	payload[8] = 'v';
+	packet.payload = payload;
+	packet.remaining_length = 9;
+	rc = property__read_all(CMD_CONNECT, &packet, &properties);
+	CU_ASSERT_EQUAL(rc, MOSQ_ERR_MALFORMED_PACKET);
+	CU_ASSERT_PTR_EQUAL(properties, NULL);
+
+	if(properties){
+		mosquitto_property_free_all(&properties);
+	}
+}
+
+
 /* ========================================================================
  * INVALID PROPERTY ID
  * ======================================================================== */
@@ -1955,6 +2071,7 @@ int init_property_read_tests(void)
 
 	if(0
 			|| !CU_add_test(test_suite, "Truncated packet", TEST_truncated)
+			|| !CU_add_test(test_suite, "Property length underflow", TEST_proplen_underflow)
 			|| !CU_add_test(test_suite, "Invalid property ID", TEST_invalid_property_id)
 			|| !CU_add_test(test_suite, "No properties", TEST_no_properties)
 			|| !CU_add_test(test_suite, "Single Payload Format Indicator", TEST_single_payload_format_indicator)
