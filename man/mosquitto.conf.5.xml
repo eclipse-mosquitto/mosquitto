@@ -1911,6 +1911,34 @@ openssl dhparam -out dhparam.pem 2048</programlisting>
 					</listitem>
 				</varlistentry>
 				<varlistentry>
+					<term><option>keyfile_password_file</option> <replaceable>file path</replaceable></term>
+					<listitem>
+						<para>
+							Path to a file containing the password for the
+							private key given in <option>keyfile</option>.
+							The first line of the file is used as the
+							password, without the line ending. This allows
+							an encrypted PEM key, or a key held in a TPM with
+							an authorization value (for example a
+							<literal>TSS2 PRIVATE KEY</literal> loaded through
+							the OpenSSL tpm2 provider), to be used without
+							entering the password interactively.
+						</para>
+						<para>
+							The file is read each time the key is loaded,
+							including on SIGHUP, and the password is not
+							kept by the broker. The file should only be
+							readable by the user the broker runs as.
+						</para>
+						<para>
+							Not supported with <option>tls_keyform</option>
+							"engine", for the <option>http_api</option>
+							protocol, or for websockets listeners when
+							built with libwebsockets.
+						</para>
+					</listitem>
+				</varlistentry>
+				<varlistentry>
 					<term><option>require_certificate</option> [ true | false ]</term>
 					<listitem>
 						<para>By default an SSL/TLS enabled listener will
@@ -2716,6 +2744,19 @@ topic clients/total in 0 test/mosquitto/org/ $SYS/broker/
 					<listitem>
 						<para>Path to the PEM encoded private key for this
 							bridge, if required by the remote broker.</para>
+					</listitem>
+				</varlistentry>
+				<varlistentry>
+					<term><option>bridge_keyfile_password_file</option> <replaceable>file path</replaceable></term>
+					<listitem>
+						<para>Path to a file containing the password for the
+							private key given in
+							<option>bridge_keyfile</option>. The first line
+							of the file is used as the password, without the
+							line ending. The file is read each time the
+							bridge connects, and the password is not kept by
+							the broker. See also
+							<option>keyfile_password_file</option>.</para>
 					</listitem>
 				</varlistentry>
 				<varlistentry>

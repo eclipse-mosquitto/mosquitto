@@ -1,6 +1,11 @@
 2.2.0 - xxxx-xx-xx
 ==================
 
+# Broker
+- Add `keyfile_password_file` and `bridge_keyfile_password_file` options, to
+  allow password protected private keys, including TPM keys with an
+  authorization value, to be used without an interactive prompt.
+
 # Apps
 - Support NO_COLOR environment variable in mosquitto_ctrl
 

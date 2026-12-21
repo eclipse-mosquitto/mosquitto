@@ -547,6 +547,63 @@ static int net__load_crl_file(struct mosquitto__listener *listener)
 #endif
 
 
+#ifdef WITH_TLS
+/* Read the password for an encrypted or TPM backed private key from the first
+ * line of a file. Used as the body of an OpenSSL pem_password_cb. The file is
+ * read each time a key is loaded and the password is not kept by the broker.
+ * Returns the password length, or -1 on error. */
+int net__tls_read_key_password(const char *path, char *buf, int size)
+{
+	FILE *fptr;
+	size_t len;
+	int c;
+
+	if(!path || !buf || size < 1){
+		return -1;
+	}
+	fptr = mosquitto_fopen(path, "rt", true);
+	if(!fptr){
+		log__printf(NULL, MOSQ_LOG_ERR, "Error: Unable to open key password file \"%s\".", path);
+		return -1;
+	}
+	if(!fgets(buf, size, fptr)){
+		fclose(fptr);
+		log__printf(NULL, MOSQ_LOG_ERR, "Error: Unable to read key password file \"%s\".", path);
+		return -1;
+	}
+	len = strlen(buf);
+	if(len > 0 && buf[len-1] != '\n'){
+		c = fgetc(fptr);
+		if(c != EOF && c != '\n' && c != '\r'){
+			fclose(fptr);
+			OPENSSL_cleanse(buf, (size_t)size);
+			log__printf(NULL, MOSQ_LOG_ERR, "Error: Key password in \"%s\" is too long.", path);
+			return -1;
+		}
+	}
+	fclose(fptr);
+	while(len > 0 && (buf[len-1] == '\n' || buf[len-1] == '\r')){
+		len--;
+		buf[len] = '\0';
+	}
+	return (int)len;
+}
+
+
+static int listener__key_password_cb(char *buf, int size, int rwflag, void *userdata)
+{
+	struct mosquitto__listener *listener = userdata;
+
+	UNUSED(rwflag);
+
+	if(!listener){
+		return -1;
+	}
+	return net__tls_read_key_password(listener->keyfile_password_file, buf, size);
+}
+#endif
+
+
 int net__load_certificates(struct mosquitto__listener *listener)
 {
 #ifdef WITH_TLS
@@ -564,7 +621,15 @@ int net__load_certificates(struct mosquitto__listener *listener)
 		return MOSQ_ERR_TLS;
 	}
 	if(listener->tls_engine == NULL || listener->tls_keyform == mosq_k_pem){
+		if(listener->keyfile_password_file){
+			SSL_CTX_set_default_passwd_cb(listener->ssl_ctx, listener__key_password_cb);
+			SSL_CTX_set_default_passwd_cb_userdata(listener->ssl_ctx, listener);
+		}
 		rc = SSL_CTX_use_PrivateKey_file(listener->ssl_ctx, listener->keyfile, SSL_FILETYPE_PEM);
+		if(listener->keyfile_password_file){
+			SSL_CTX_set_default_passwd_cb(listener->ssl_ctx, NULL);
+			SSL_CTX_set_default_passwd_cb_userdata(listener->ssl_ctx, NULL);
+		}
 		if(rc != 1){
 			log__printf(NULL, MOSQ_LOG_ERR, "Error: Unable to load server key file \"%s\". Check keyfile.", listener->keyfile);
 			net__print_ssl_error(NULL, NULL);

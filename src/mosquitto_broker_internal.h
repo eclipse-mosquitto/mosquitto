@@ -247,6 +247,7 @@ struct mosquitto__listener {
 	char *capath;
 	char *certfile;
 	char *keyfile;
+	char *keyfile_password_file;
 	char *tls_engine;
 	char *tls_engine_kpass_sha1;
 	char *ciphers;
@@ -605,6 +606,7 @@ struct mosquitto__bridge {
 	char *tls_capath;
 	char *tls_certfile;
 	char *tls_keyfile;
+	char *tls_keyfile_password_file;
 	char *tls_version;
 	char *tls_alpn;
 	char *tls_ciphers;
@@ -681,6 +683,7 @@ int net__socket_get_address(mosq_sock_t sock, char *buf, size_t len, uint16_t *r
 int net__tls_load_verify(struct mosquitto__listener *listener);
 int net__tls_server_ctx(struct mosquitto__listener *listener);
 int net__load_certificates(struct mosquitto__listener *listener);
+int net__tls_read_key_password(const char *path, char *buf, int size);
 
 /* ============================================================
  * Read handling functions

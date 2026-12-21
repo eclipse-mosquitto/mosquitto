@@ -428,6 +428,7 @@ void config__cleanup(struct mosquitto__config *config)
 			mosquitto_FREE(config->listeners[i].capath);
 			mosquitto_FREE(config->listeners[i].certfile);
 			mosquitto_FREE(config->listeners[i].keyfile);
+			mosquitto_FREE(config->listeners[i].keyfile_password_file);
 			mosquitto_FREE(config->listeners[i].ciphers);
 			mosquitto_FREE(config->listeners[i].ciphers_tls13);
 			mosquitto_FREE(config->listeners[i].psk_hint);
@@ -519,6 +520,7 @@ void config__bridge_cleanup(struct mosquitto__bridge *bridge)
 #ifdef WITH_TLS
 	mosquitto_FREE(bridge->tls_certfile);
 	mosquitto_FREE(bridge->tls_keyfile);
+	mosquitto_FREE(bridge->tls_keyfile_password_file);
 	mosquitto_FREE(bridge->tls_version);
 	mosquitto_FREE(bridge->tls_cafile);
 	mosquitto_FREE(bridge->tls_capath);
@@ -1457,6 +1459,17 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 #else
 					log__printf(NULL, MOSQ_LOG_WARNING, "Warning: Bridge and/or TLS support not available.");
 #endif
+				}else if(!strcmp(token, "bridge_keyfile_password_file")){
+#if defined(WITH_BRIDGE) && defined(WITH_TLS)
+					REQUIRE_BRIDGE(token);
+					REQUIRE_BRIDGE_NO_TLS_PSK(token);
+					mosquitto_FREE(cur_bridge->tls_keyfile_password_file);
+					if(conf__parse_string(&token, "bridge_keyfile_password_file", &cur_bridge->tls_keyfile_password_file, &saveptr)){
+						return MOSQ_ERR_INVAL;
+					}
+#else
+					log__printf(NULL, MOSQ_LOG_WARNING, "Warning: Bridge and/or TLS support not available.");
+#endif
 				}else if(!strcmp(token, "bridge_protocol_version")){
 #ifdef WITH_BRIDGE
 					REQUIRE_BRIDGE(token);
@@ -1918,6 +1931,16 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 					REQUIRE_LISTENER_OR_DEFAULT_LISTENER(token);
 					mosquitto_FREE(cur_listener->keyfile);
 					if(conf__parse_string(&token, "keyfile", &cur_listener->keyfile, &saveptr)){
+						return MOSQ_ERR_INVAL;
+					}
+#else
+					log__printf(NULL, MOSQ_LOG_WARNING, "Warning: TLS support not available.");
+#endif
+				}else if(!strcmp(token, "keyfile_password_file")){
+#ifdef WITH_TLS
+					REQUIRE_LISTENER_OR_DEFAULT_LISTENER(token);
+					mosquitto_FREE(cur_listener->keyfile_password_file);
+					if(conf__parse_string(&token, "keyfile_password_file", &cur_listener->keyfile_password_file, &saveptr)){
 						return MOSQ_ERR_INVAL;
 					}
 #else
@@ -3095,6 +3118,20 @@ static int config__check_bridges(struct mosquitto__config *config)
 		if(capath && !certfile){
 			log__printf(NULL, MOSQ_LOG_ERR, "Error: capath specified without certfile and keyfile.");
 			return MOSQ_ERR_INVAL;
+		}
+		if(config->listeners[i].keyfile_password_file){
+			if(!keyfile){
+				log__printf(NULL, MOSQ_LOG_ERR, "Error: keyfile_password_file specified without keyfile.");
+				return MOSQ_ERR_INVAL;
+			}
+			if(config->listeners[i].protocol == mp_http_api
+#if defined(WITH_WEBSOCKETS) && WITH_WEBSOCKETS == WS_IS_LWS
+					|| config->listeners[i].protocol == mp_websockets
+#endif
+					){
+				log__printf(NULL, MOSQ_LOG_ERR, "Error: keyfile_password_file is not supported for this listener protocol.");
+				return MOSQ_ERR_INVAL;
+			}
 		}
 	}
 #endif

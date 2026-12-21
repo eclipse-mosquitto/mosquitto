@@ -63,6 +63,20 @@ static int bridge__connect_step2(struct mosquitto *context);
 #endif
 static void bridge__packet_cleanup(struct mosquitto *context);
 
+#ifdef WITH_TLS
+static int bridge__key_password_cb(char *buf, int size, int rwflag, void *userdata)
+{
+	struct mosquitto *context = userdata;
+
+	UNUSED(rwflag);
+
+	if(!context || !context->bridge){
+		return -1;
+	}
+	return net__tls_read_key_password(context->bridge->tls_keyfile_password_file, buf, size);
+}
+#endif
+
 static struct mosquitto *bridge__new(struct mosquitto__bridge *bridge)
 {
 	struct mosquitto *new_context = NULL;
@@ -102,6 +116,9 @@ static struct mosquitto *bridge__new(struct mosquitto__bridge *bridge)
 	new_context->tls_capath = bridge->tls_capath;
 	new_context->tls_certfile = bridge->tls_certfile;
 	new_context->tls_keyfile = bridge->tls_keyfile;
+	if(bridge->tls_keyfile_password_file){
+		new_context->tls_pw_callback = bridge__key_password_cb;
+	}
 	new_context->tls_cert_reqs = SSL_VERIFY_PEER;
 	new_context->tls_ocsp_required = bridge->tls_ocsp_required;
 	new_context->tls_version = bridge->tls_version;
@@ -866,6 +883,7 @@ void bridge__cleanup(struct mosquitto *context)
 #ifdef WITH_TLS
 	mosquitto_FREE(context->bridge->tls_certfile);
 	mosquitto_FREE(context->bridge->tls_keyfile);
+	mosquitto_FREE(context->bridge->tls_keyfile_password_file);
 #endif
 
 	if(context->bridge->remote_clientid != context->id){
