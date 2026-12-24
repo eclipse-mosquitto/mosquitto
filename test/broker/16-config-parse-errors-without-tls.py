@@ -33,6 +33,7 @@ do_test_broker_failure(conf_file, [f"listener {port}","accept_protocol_versions"
 do_test_broker_failure(conf_file, ["plugin_opt_inval string"], port, 3, "Error: The 'plugin_opt_inval' option requires plugin/global_plugin/plugin_load to be defined first.") # plugin_opt_ without plugin
 do_test_broker_failure(conf_file, ["plugin c/auth_plugin.so","plugin_opt_ string"], port, 3, "Error: Invalid 'plugin_opt_' config option.") # Incomplete plugin_opt_
 do_test_broker_failure(conf_file, ["plugin c/auth_plugin.so","plugin_opt_test"], port, 3, "Error: Empty 'test' value in configuration.") # Empty plugin_opt_
+do_test_broker_failure(conf_file, ["plugin c/auth_plugin.so","plugin_opt_test  "], port, 3, "Error: Empty 'test' value in configuration.") # Empty plugin_opt_ after whitespace
 
 if mosq_test.check_features(["INC_BRIDGE_SUPPORT"]):
     do_test_broker_failure(conf_file, ["bridge_attempt_unsubscribe true"], port, 3, "Error: The 'bridge_attempt_unsubscribe' option requires a bridge to be defined first.") # Missing bridge config

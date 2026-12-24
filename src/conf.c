@@ -1155,8 +1155,7 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 					}else{
 						prefix_len = strlen("plugin_opt_");
 					}
-					if(strlen(token) < prefix_len + 3){
-						/* auth_opt_ == 9, + one digit key == 10, + one space == 11, + one value == 12 */
+					if(strlen(token) < prefix_len + 1){
 						log__printf(NULL, MOSQ_LOG_ERR, "Error: Invalid 'plugin_opt_' config option.");
 						return MOSQ_ERR_INVAL;
 					}
@@ -1170,10 +1169,12 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 						return MOSQ_ERR_INVAL;
 					}
 					token = saveptr;
-					if(token && token[0]){
+					if(token){
 						while(token[0] == ' ' || token[0] == '\t'){
 							token++;
 						}
+					}
+					if(token && token[0]){
 						struct mosquitto_opt *new_options = mosquitto_realloc(cur_plugin->config.options, (size_t)(cur_plugin->config.option_count+1)*sizeof(struct mosquitto_opt));
 						if(!new_options){
 							log__printf(NULL, MOSQ_LOG_ERR, "Error: Out of memory.");
