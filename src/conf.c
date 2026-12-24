@@ -158,6 +158,7 @@ static struct mosquitto__security_options *cur_security_options = NULL;
 
 static int conf__parse_bool(char **token, const char *name, bool *value, char **saveptr);
 static int conf__parse_int(char **token, const char *name, int *value, char **saveptr);
+static int conf__parse_uint32(char **token, const char *name, uint32_t *value, char **saveptr);
 static int conf__parse_ssize_t(char **token, const char *name, ssize_t *value, char **saveptr);
 static int conf__parse_string(char **token, const char *name, char **value, char **saveptr);
 static int config__read_file(struct mosquitto__config *config, bool reload, const char *file, struct config_recurse *config_tmp, int level, int *lineno);
@@ -854,6 +855,9 @@ int config__read(struct mosquitto__config *config, bool reload)
 
 #ifdef WITH_BRIDGE
 	for(i=0; i<config->bridge_count; i++){
+		if(config->bridges[i]->receive_maximum == 0){
+			config->bridges[i]->receive_maximum = config->max_inflight_messages;
+		}
 		if(!config->bridges[i]->name){
 			log__printf(NULL, MOSQ_LOG_ERR, "Error: Invalid bridge configuration: bridge name not defined.");
 			return MOSQ_ERR_INVAL;
@@ -1098,12 +1102,16 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 							tmp_char[0] = '\0';
 
 							/* The remainder of the string */
-							tmp_int = atoi(&tmp_char[1]);
-							if(tmp_int < 1 || tmp_int > UINT16_MAX){
-								log__printf(NULL, MOSQ_LOG_ERR, "Error: Invalid bridge port value (%d).", tmp_int);
+							char *port_end = NULL;
+							long port;
+							errno = 0;
+							port = strtol(&tmp_char[1], &port_end, 10);
+							if(errno == ERANGE || port_end == &tmp_char[1] || port_end[0] != '\0'
+									|| port < 1 || port > UINT16_MAX){
+								log__printf(NULL, MOSQ_LOG_ERR, "Error: Invalid bridge port value (%s).", &tmp_char[1]);
 								return MOSQ_ERR_INVAL;
 							}
-							cur_bridge->addresses[i].port = (uint16_t)tmp_int;
+							cur_bridge->addresses[i].port = (uint16_t)port;
 						}else{
 							cur_bridge->addresses[i].port = 1883;
 						}
@@ -1525,18 +1533,12 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 #endif
 				}else if(!strcmp(token, "bridge_session_expiry_interval")){
 #if defined(WITH_BRIDGE)
+					uint32_t session_expiry_interval;
 					REQUIRE_BRIDGE(token);
-					if(conf__parse_int(&token, "bridge_session_expiry_interval", &tmp_int, &saveptr)){
+					if(conf__parse_uint32(&token, "bridge_session_expiry_interval", &session_expiry_interval, &saveptr)){
 						return MOSQ_ERR_INVAL;
 					}
-					if(tmp_int < 0){
-						log__printf(NULL, MOSQ_LOG_ERR, "Error: bridge_session_expiry_interval must not be negative.");
-						return MOSQ_ERR_INVAL;
-					}else if((uint64_t)tmp_int > (uint64_t)MQTT_SESSION_EXPIRY_NEVER){
-						log__printf(NULL, MOSQ_LOG_ERR, "Error: bridge_session_expiry_interval must be lower than %u.", MQTT_SESSION_EXPIRY_NEVER);
-						return MOSQ_ERR_INVAL;
-					}
-					cur_bridge->session_expiry_interval = (uint32_t)tmp_int;
+					cur_bridge->session_expiry_interval = session_expiry_interval;
 #else
 					log__printf(NULL, MOSQ_LOG_WARNING, "Warning: Bridge support not available.");
 #endif
@@ -2232,7 +2234,7 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 					if(conf__parse_int(&token, "max_inflight_messages", &tmp_int, &saveptr)){
 						return MOSQ_ERR_INVAL;
 					}
-					if(tmp_int < 0 || tmp_int == UINT16_MAX){
+					if(tmp_int < 0){
 						tmp_int = 0;
 					}else if(tmp_int > UINT16_MAX){
 						log__printf(NULL, MOSQ_LOG_ERR, "Error: 'max_inflight_messages' must be <= 65535.");
@@ -2776,12 +2778,17 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 							if(token[0] == '#'){
 								(void)strtok_r(NULL, "", &saveptr);
 							}
-							qos = (uint8_t)atoi(token);
-							if(qos > 2){
+							char *qos_end = NULL;
+							long qos_value;
+							errno = 0;
+							qos_value = strtol(token, &qos_end, 10);
+							if(errno == ERANGE || qos_end == token || qos_end[0] != '\0'
+									|| qos_value < 0 || qos_value > 2){
 								log__printf(NULL, MOSQ_LOG_ERR, "Error: Invalid bridge QoS level '%s'.", token);
 								mosquitto_FREE(topic);
 								return MOSQ_ERR_INVAL;
 							}
+							qos = (uint8_t)qos_value;
 
 							token = strtok_r(NULL, " ", &saveptr);
 							if(token){
@@ -3048,7 +3055,7 @@ static int config__check_bridges(struct mosquitto__config *config)
 				if(!bridge1->remote_clientid){
 					return MOSQ_ERR_NOMEM;
 				}
-				snprintf(bridge1->remote_clientid, len, "%s.%s", hostname, bridge1->name);
+				snprintf(bridge1->remote_clientid, len, "%s.%s", bridge1->name, hostname);
 			}else{
 				return 1;
 			}
@@ -3147,6 +3154,32 @@ static int conf__parse_int(char **token, const char *name, int *value, char **sa
 		return MOSQ_ERR_INVAL;
 	}
 
+	return MOSQ_ERR_SUCCESS;
+}
+
+
+static int conf__parse_uint32(char **token, const char *name, uint32_t *value, char **saveptr)
+{
+	unsigned long long ull;
+	char *endptr = NULL;
+
+	*token = strtok_r(NULL, " ", saveptr);
+	if(!*token){
+		log__printf(NULL, MOSQ_LOG_ERR, "Error: Empty '%s' value in configuration.", name);
+		return MOSQ_ERR_INVAL;
+	}
+
+	errno = 0;
+	ull = strtoull(*token, &endptr, 0);
+	if((*token)[0] == '-' || endptr == *token || endptr[0] != '\0'){
+		log__printf(NULL, MOSQ_LOG_ERR, "Error: '%s' value not a number.", name);
+		return MOSQ_ERR_INVAL;
+	}
+	if(errno == ERANGE || ull > UINT32_MAX){
+		log__printf(NULL, MOSQ_LOG_ERR, "Error: '%s' value out of range.", name);
+		return MOSQ_ERR_INVAL;
+	}
+	*value = (uint32_t)ull;
 	return MOSQ_ERR_SUCCESS;
 }
 

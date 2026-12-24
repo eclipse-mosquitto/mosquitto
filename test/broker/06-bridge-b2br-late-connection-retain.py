@@ -42,7 +42,7 @@ def do_test(proto_ver):
     persistence_file = os.path.basename(__file__).replace('.py', '.db')
 
     rc = 1
-    client_id = socket.gethostname()+".bridge_sample"
+    client_id = "bridge_sample."+socket.gethostname()
     connect_packet = mqtt_packets.gen_connect(client_id, clean_session=False, proto_ver=proto_ver_connect)
     connack_packet = mqtt_packets.gen_connack(rc=0, proto_ver=proto_ver)
 

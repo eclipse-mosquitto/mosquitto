@@ -52,6 +52,8 @@ if mosq_test.check_features(["INC_BRIDGE_SUPPORT"]):
     do_test_broker_failure(conf_file, ["connection no-topic", "address localhost"], port, 3, "Error: Invalid bridge configuration: no topics defined.") # Missing bridge topic
     do_test_broker_failure(conf_file, ["connection no-address", "topic dummy-topic"], port, 3, "Error: Invalid bridge configuration: no remote addresses defined.") # Missing bridge address
     do_test_broker_failure(conf_file, ["connection no-address", "topic \"missing quote"], port, 3, "Error: Missing closing quote in topic value (quote).") # Missing topic quote
+    do_test_broker_failure(conf_file, ["connection invalid-port", "address 127.0.0.1:4294969179", "topic dummy-topic"], port, 3, "Error: Invalid bridge port value (4294969179).")
+    do_test_broker_failure(conf_file, ["connection invalid-qos", "address localhost", "topic foo out 256"], port, 3, "Error: Invalid bridge QoS level '256'.")
 
     do_test_broker_failure(conf_file, ["local_clientid str"], port, 3, "Error: The 'local_clientid' option requires a bridge to be defined first.") # Missing bridge config
     do_test_broker_failure(conf_file, ["local_password str"], port, 3, "Error: The 'local_password' option requires a bridge to be defined first.") # Missing bridge config

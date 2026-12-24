@@ -13,9 +13,9 @@ mosq_test.require_features(["INC_BRIDGE_SUPPORT"])
 
 def do_test():
     hostname = socket.gethostname()
-    client_id = hostname+".bridge_sample"
-    connect_packet_v5 = mqtt_packets.gen_connect(client_id, clean_session=False, proto_ver=5, will_topic=f"$SYS/broker/connection/{hostname}.bridge_sample/state", will_payload=b"0", will_qos=1, will_retain=True)
-    connect_packet_v4 = mqtt_packets.gen_connect(client_id, clean_session=False, proto_ver=128+4, will_topic=f"$SYS/broker/connection/{hostname}.bridge_sample/state", will_payload=b"0", will_qos=1, will_retain=True)
+    client_id = "bridge_sample."+hostname
+    connect_packet_v5 = mqtt_packets.gen_connect(client_id, clean_session=False, proto_ver=5, will_topic=f"$SYS/broker/connection/bridge_sample.{hostname}/state", will_payload=b"0", will_qos=1, will_retain=True)
+    connect_packet_v4 = mqtt_packets.gen_connect(client_id, clean_session=False, proto_ver=128+4, will_topic=f"$SYS/broker/connection/bridge_sample.{hostname}/state", will_payload=b"0", will_qos=1, will_retain=True)
 
     connack_packet_v4_denied = mqtt_packets.gen_connack(rc=mqtt4_rc.CONNACK_REFUSED_PROTOCOL_VERSION, proto_ver=4)
     connack_packet_v4_accepted = mqtt_packets.gen_connack(rc=mqtt4_rc.CONNACK_REFUSED_PROTOCOL_VERSION, proto_ver=4)

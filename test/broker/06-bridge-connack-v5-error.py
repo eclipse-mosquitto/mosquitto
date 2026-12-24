@@ -13,8 +13,8 @@ mosq_test.require_features(["INC_BRIDGE_SUPPORT"])
 
 def do_test(rc, logmsg):
     hostname = socket.gethostname()
-    client_id = hostname+".bridge_sample"
-    connect_packet = mqtt_packets.gen_connect(client_id, clean_session=False, proto_ver=5, will_topic=f"$SYS/broker/connection/{hostname}.bridge_sample/state", will_payload=b"0", will_qos=1, will_retain=True)
+    client_id = "bridge_sample."+hostname
+    connect_packet = mqtt_packets.gen_connect(client_id, clean_session=False, proto_ver=5, will_topic=f"$SYS/broker/connection/bridge_sample.{hostname}/state", will_payload=b"0", will_qos=1, will_retain=True)
     connack_packet = mqtt_packets.gen_connack(rc=rc, proto_ver=5)
 
     (port1, port2) = mosq_test.get_port(2)
