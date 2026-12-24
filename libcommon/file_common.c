@@ -197,6 +197,10 @@ FILE *mosquitto_fopen(const char *path, const char *mode, bool restrict_read)
 
 		umask(old_mask);
 	}else{
+		if(mode[0] == 'r' && stat(path, &statbuf) == 0 && !S_ISREG(statbuf.st_mode)){
+			libcommon_printf("Error: %s is not a file.", path);
+			return NULL;
+		}
 		fptr = fopen(path, mode);
 	}
 	if(!fptr){
@@ -294,7 +298,13 @@ char *mosquitto_fgets(char **buf, int *buflen, FILE *stream)
 
 	do{
 		rc = fgets(&((*buf)[offset]), (*buflen)-offset, stream);
-		if(feof(stream) || rc == NULL){
+		if(rc == NULL){
+			if(feof(stream) && offset > 0){
+				return *buf;
+			}
+			return NULL;
+		}
+		if(feof(stream)){
 			return rc;
 		}
 

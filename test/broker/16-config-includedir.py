@@ -6,12 +6,14 @@ from mosq_test_helper import *
 
 def write_config(filename, port):
     with open(filename, 'w') as f:
+        f.write(f"listener {port}\n")
         f.write(f"include_dir {port}\n")
+        f.write("mount_point outer/\n")
     os.mkdir(str(port))
     with open(f"{port}/1.conf", 'w') as f:
-        f.write(f"listener {port}\n")
+        f.write(f"listener {port+1}\n")
     with open(f"{port}/2.conf", 'w') as f:
-        f.write(f"allow_anonymous true\n")
+        f.write("allow_anonymous true\n")
 
 
 def do_test():

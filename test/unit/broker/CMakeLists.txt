@@ -16,6 +16,19 @@ target_link_libraries(bridge-topic-test PRIVATE bridge-topic-obj common-unit-tes
 add_test(NAME unit-bridge-topic-test COMMAND bridge-topic-test)
 mosq_test_set_windows_path("unit-bridge-topic-test")
 
+# conf-includedir-test
+if(NOT WIN32)
+    add_executable(conf-includedir-test
+        conf_includedir_test.c
+        conf_includedir_stubs.c
+        ../../../src/conf_includedir.c
+    )
+    target_compile_definitions(conf-includedir-test PRIVATE WITH_BROKER)
+    target_include_directories(conf-includedir-test PRIVATE ${mosquitto_SOURCE_DIR}/libcommon)
+    target_link_libraries(conf-includedir-test PRIVATE common-unit-test-header libmosquitto_common)
+    add_test(NAME unit-conf-includedir-test COMMAND conf-includedir-test)
+endif()
+
 # keepalive-test
 add_executable(keepalive-test
     keepalive_test.c
