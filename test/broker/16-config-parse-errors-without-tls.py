@@ -92,6 +92,8 @@ do_test_broker_failure(conf_file, [f"listener {port}", f"listener_auto_id_prefix
 do_test_broker_failure(conf_file, ["websockets_headers_size 65536"], port, 3, "Error: Packet buffer size must be between 0 and 65535 inclusive.") # Invalid value
 do_test_broker_failure(conf_file, ["websockets_headers_size -1"], port, 3, "Error: Packet buffer size must be between 0 and 65535 inclusive.") # Invalid value
 do_test_broker_failure(conf_file, ["memory_limit -1"], port, 3, "Error: Invalid 'memory_limit' value (-1).") # Invalid value
+do_test_broker_failure(conf_file, ["persistent_client_expiration 1xh"], port, 3, "Error: Invalid 'persistent_client_expiration' duration in configuration.")
+do_test_broker_failure(conf_file, ["persistent_client_expiration 1hh"], port, 3, "Error: Invalid 'persistent_client_expiration' duration in configuration.")
 
 do_test_broker_failure(conf_file, ["sys_interval -1"], port, 3, "Error: Invalid 'sys_interval' value (-1).") # Invalid value
 do_test_broker_failure(conf_file, ["sys_interval 65536"], port, 3, "Error: Invalid 'sys_interval' value (65536).") # Invalid value

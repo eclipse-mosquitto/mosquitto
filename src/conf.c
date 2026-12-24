@@ -2391,12 +2391,17 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 						return MOSQ_ERR_INVAL;
 					}
 				}else if(!strcmp(token, "persistent_client_expiration")){
+					char *duration_end = NULL;
+					size_t token_len;
+					uint64_t duration;
+					uint64_t expiration;
+					uint64_t expiration_mult;
+
 					token = strtok_r(NULL, " ", &saveptr);
 					REQUIRE_NON_EMPTY_OPTION(token, "persistent_client_expiration");
+					token_len = strlen(token);
 
-					time_t expiration_mult;
-
-					switch(token[strlen(token)-1]){
+					switch(token[token_len-1]){
 						case 's':
 							expiration_mult = 1;
 							break;
@@ -2419,9 +2424,17 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 							log__printf(NULL, MOSQ_LOG_ERR, "Error: Invalid 'persistent_client_expiration' duration in configuration.");
 							return MOSQ_ERR_INVAL;
 					}
-					token[strlen(token)-1] = '\0';
-					config->persistent_client_expiration = atoi(token)*expiration_mult;
-					if(config->persistent_client_expiration <= 0){
+					errno = 0;
+					duration = strtoull(token, &duration_end, 10);
+					if(errno == ERANGE || duration == 0 || duration_end != &token[token_len-1]
+							|| duration > UINT64_MAX/expiration_mult){
+						log__printf(NULL, MOSQ_LOG_ERR, "Error: Invalid 'persistent_client_expiration' duration in configuration.");
+						return MOSQ_ERR_INVAL;
+					}
+					expiration = duration*expiration_mult;
+					config->persistent_client_expiration = (time_t)expiration;
+					if(config->persistent_client_expiration <= 0
+							|| (uint64_t)config->persistent_client_expiration != expiration){
 						log__printf(NULL, MOSQ_LOG_ERR, "Error: Invalid 'persistent_client_expiration' duration in configuration.");
 						return MOSQ_ERR_INVAL;
 					}
