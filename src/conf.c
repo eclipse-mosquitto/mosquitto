@@ -143,7 +143,8 @@ extern SERVICE_STATUS_HANDLE service_handle;
 
 #  define REQUIRE_BRIDGE_NO_X509(A) \
 		do{ \
-			if(cur_bridge->tls_cafile || cur_bridge->tls_capath || cur_bridge->tls_certfile || cur_bridge->tls_keyfile){ \
+			if(cur_bridge->tls_cafile || cur_bridge->tls_capath || cur_bridge->tls_certfile || cur_bridge->tls_keyfile \
+					|| cur_bridge->tls_use_os_certs || cur_bridge->tls_ocsp_required){ \
 				log__printf(NULL, MOSQ_LOG_ERR, "Error: '%s': Cannot use both certificate and identity encryption in a single bridge.", (A)); \
 				return MOSQ_ERR_INVAL; \
 			} \
@@ -1417,6 +1418,9 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 					if(conf__parse_bool(&token, "bridge_require_ocsp", &cur_bridge->tls_ocsp_required, &saveptr)){
 						return MOSQ_ERR_INVAL;
 					}
+					if(cur_bridge->tls_ocsp_required){
+						REQUIRE_BRIDGE_NO_TLS_PSK("bridge_require_ocsp");
+					}
 #else
 					log__printf(NULL, MOSQ_LOG_WARNING, "Warning: TLS support not available.");
 #endif
@@ -1599,6 +1603,9 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 					if(conf__parse_bool(&token, "bridge_tls_use_os_certs", &cur_bridge->tls_use_os_certs, &saveptr)){
 						return MOSQ_ERR_INVAL;
 					}
+					if(cur_bridge->tls_use_os_certs){
+						REQUIRE_BRIDGE_NO_TLS_PSK("bridge_tls_use_os_certs");
+					}
 #else
 					log__printf(NULL, MOSQ_LOG_WARNING, "Warning: Bridge and/or TLS support not available.");
 #endif
@@ -1628,6 +1635,10 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 				}else if(!strcmp(token, "capath")){
 #ifdef WITH_TLS
 					REQUIRE_LISTENER_OR_DEFAULT_LISTENER(token);
+					if(cur_listener->psk_hint){
+						log__printf(NULL, MOSQ_LOG_ERR, "Error: Cannot use both certificate and psk encryption in a single listener.");
+						return MOSQ_ERR_INVAL;
+					}
 					mosquitto_FREE(cur_listener->capath);
 					if(conf__parse_string(&token, "capath", &cur_listener->capath, &saveptr)){
 						return MOSQ_ERR_INVAL;
@@ -1921,6 +1932,10 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 				}else if(!strcmp(token, "keyfile")){
 #ifdef WITH_TLS
 					REQUIRE_LISTENER_OR_DEFAULT_LISTENER(token);
+					if(cur_listener->psk_hint){
+						log__printf(NULL, MOSQ_LOG_ERR, "Error: Cannot use both certificate and psk encryption in a single listener.");
+						return MOSQ_ERR_INVAL;
+					}
 					mosquitto_FREE(cur_listener->keyfile);
 					if(conf__parse_string(&token, "keyfile", &cur_listener->keyfile, &saveptr)){
 						return MOSQ_ERR_INVAL;
@@ -2498,6 +2513,10 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 						continue;        /* PSK file not valid for reloading. */
 					}
 					REQUIRE_LISTENER_OR_DEFAULT_LISTENER(token);
+					if(cur_listener->cafile || cur_listener->capath || cur_listener->certfile || cur_listener->keyfile){
+						log__printf(NULL, MOSQ_LOG_ERR, "Error: Cannot use both certificate and psk encryption in a single listener.");
+						return MOSQ_ERR_INVAL;
+					}
 					if(conf__parse_string(&token, "psk_hint", &cur_listener->psk_hint, &saveptr)){
 						return MOSQ_ERR_INVAL;
 					}

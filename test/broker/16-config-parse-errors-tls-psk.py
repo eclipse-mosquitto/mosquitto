@@ -18,5 +18,16 @@ do_test_broker_failure(conf_file, bridge_config+ ["bridge_identity"], port, 3, "
 do_test_broker_failure(conf_file, bridge_config+ ["bridge_psk my_psk"], port, 3, "Error: Invalid bridge configuration: missing bridge_identity.") # Missing bridge_identity in bridge config
 do_test_broker_failure(conf_file, bridge_config+ ["bridge_identity my_identity"], port, 3, "Error: Invalid bridge configuration: missing bridge_psk.") # Missing bridge_psk in bridge config
 
+listener_config = [f"listener {port}"]
+for cert_option in ["cafile ca.crt", "capath certs", "certfile server.crt", "keyfile server.key"]:
+    do_test_broker_failure(conf_file, listener_config + [cert_option, "psk_hint hint"], port, 3, "Error: Cannot use both certificate and psk encryption in a single listener.")
+    do_test_broker_failure(conf_file, listener_config + ["psk_hint hint", cert_option], port, 3, "Error: Cannot use both certificate and psk encryption in a single listener.")
+
+bridge_psk = bridge_config + ["bridge_identity identity", "bridge_psk abcd"]
+do_test_broker_failure(conf_file, bridge_psk + ["bridge_tls_use_os_certs true"], port, 3, "Error: 'bridge_tls_use_os_certs': Cannot use both certificate and psk encryption in a single bridge.")
+do_test_broker_failure(conf_file, bridge_config + ["bridge_tls_use_os_certs true", "bridge_identity identity"], port, 3, "Error: 'bridge_identity': Cannot use both certificate and identity encryption in a single bridge.")
+do_test_broker_failure(conf_file, bridge_psk + ["bridge_require_ocsp true"], port, 3, "Error: 'bridge_require_ocsp': Cannot use both certificate and psk encryption in a single bridge.")
+do_test_broker_failure(conf_file, bridge_config + ["bridge_require_ocsp true", "bridge_psk abcd"], port, 3, "Error: 'bridge_psk': Cannot use both certificate and identity encryption in a single bridge.")
+
 
 exit(0)
