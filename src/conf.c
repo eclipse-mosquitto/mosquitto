@@ -765,6 +765,9 @@ int config__read(struct mosquitto__config *config, bool reload)
 	struct mosquitto__config config_reload;
 	int i;
 
+	cur_security_options = NULL;
+	mosquitto_memory_set_limit(0);
+
 	if(reload){
 		memset(&config_reload, 0, sizeof(struct mosquitto__config));
 	}
