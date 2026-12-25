@@ -399,7 +399,11 @@ static int read_header(struct mosquitto *mosq, ssize_t (*func_read)(struct mosqu
 
 static int packet__check_in_packet_oversize(struct mosquitto *mosq)
 {
-	uint32_t packet_length = 1 + mosquitto_varint_bytes(mosq->in_packet.remaining_length) + mosq->in_packet.remaining_length;
+	/* remaining_count has been made positive by the caller and holds the
+	 * number of bytes actually used for the Remaining Length on the wire.
+	 * Using the canonical minimum width here instead would under-estimate
+	 * the packet size for any client sending a non-minimal encoding. */
+	uint32_t packet_length = 1 + (uint32_t)mosq->in_packet.remaining_count + mosq->in_packet.remaining_length;
 
 	switch(mosq->in_packet.command & 0xF0){
 		case CMD_CONNECT:
@@ -539,6 +543,15 @@ static int packet__read_single(struct mosquitto *mosq, enum mosquitto_client_sta
 				byte = mosq->in_packet.packet_buffer[mosq->in_packet.packet_buffer_pos];
 				mosq->in_packet.packet_buffer_pos++;
 				mosq->in_packet.packet_buffer_to_process--;
+				/* The Remaining Length must use the minimum number of bytes
+				 * necessary to represent the value [MQTT-1.5.5-1]. Anything
+				 * else is an overlong encoding, as rejected by
+				 * packet__read_varint(). remaining_count is -1 for the first
+				 * byte of the Remaining Length, so a zero byte beyond that
+				 * cannot be the minimal encoding. */
+				if(mosq->in_packet.remaining_count < -1 && byte == 0){
+					return MOSQ_ERR_MALFORMED_PACKET;
+				}
 				mosq->in_packet.remaining_length += (byte & 127) * mosq->in_packet.remaining_mult;
 				mosq->in_packet.remaining_mult *= 128;
 			}else{
