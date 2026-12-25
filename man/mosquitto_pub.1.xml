@@ -48,6 +48,7 @@
 			<sbr/>
 			<arg><option>-u</option> <replaceable>username</replaceable></arg>
 			<arg><option>-P</option> <replaceable>password</replaceable></arg>
+			<arg><option>--pw-file</option> <replaceable>file</replaceable></arg>
 		</cmdsynopsis>
 		<cmdsynopsis>
 			<command>connection-options</command>
@@ -173,6 +174,7 @@
 				<xi:include href="common/option-config-file.xml" />
 				<xi:include href="common/option-port.xml" />
 				<xi:include href="common/option-password.xml" />
+				<xi:include href="common/option-pw-file.xml" />
 				<xi:include href="common/option-proxy.xml" />
 				<xi:include href="common/option-tls-psk.xml" />
 				<xi:include href="common/option-tls-psk-identity.xml" />

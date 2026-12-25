@@ -49,6 +49,7 @@ endif
 	./03-publish-file-empty.py
 	./03-publish-file.py
 	./03-publish-options-file.py
+	./03-publish-pw-file.py
 	./03-publish-qos0-empty.py
 	./03-publish-qos1-properties.py
 	./03-publish-qos1.py

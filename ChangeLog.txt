@@ -6,6 +6,9 @@
 
 # Clients:
 - Add `%n` format option to mosquitto_sub to print the message number.
+- Add `--pw-file` option to mosquitto_pub, mosquitto_sub and mosquitto_rr, to
+  read the password from a file instead of the command line, where other
+  processes can see it. Closes #3571.
 
 
 2.1.3 - 2026-02-xx

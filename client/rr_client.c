@@ -243,6 +243,7 @@ static void print_usage(void)
 	printf("             expense of more packets being sent.\n");
 	printf(" --pretty : print formatted output rather than minimised output when using the\n");
 	printf("            JSON output format option.\n");
+	printf(" --pw-file : read the password from the first line of a file, instead of -P\n");
 	printf(" --quiet : don't print error messages.\n");
 	printf(" --unix : connect to a broker through a unix domain socket instead of a TCP socket,\n");
 	printf("          e.g. /tmp/mosquitto.sock\n");

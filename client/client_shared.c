@@ -41,6 +41,52 @@ Contributors:
 #ifdef WITH_SOCKS
 static int mosquitto__parse_socks_url(struct mosq_config *cfg, char *url);
 #endif
+
+
+/* Read the password from the first line of a file, so it does not appear in
+ * the process list as it would with -P. */
+static char *client_read_password_file(const char *path)
+{
+	FILE *fptr;
+	char line[1024];
+	char *password;
+	size_t len;
+	int c = EOF;
+
+	fptr = fopen(path, "rt");
+	if(!fptr){
+		fprintf(stderr, "Error: Unable to open password file \"%s\".\n", path);
+		return NULL;
+	}
+	if(!fgets(line, sizeof(line), fptr)){
+		fclose(fptr);
+		fprintf(stderr, "Error: Password file \"%s\" is empty.\n", path);
+		return NULL;
+	}
+	len = strlen(line);
+	if(len == sizeof(line)-1 && line[len-1] != '\n'){
+		c = fgetc(fptr);
+	}
+	if(c != EOF && c != '\n' && c != '\r'){
+		fclose(fptr);
+		memset(line, 0, sizeof(line));
+		fprintf(stderr, "Error: Password in file \"%s\" is too long.\n", path);
+		return NULL;
+	}
+	fclose(fptr);
+	while(len > 0 && (line[len-1] == '\n' || line[len-1] == '\r')){
+		line[--len] = '\0';
+	}
+	if(len == 0){
+		fprintf(stderr, "Error: Password file \"%s\" is empty.\n", path);
+		return NULL;
+	}
+	password = strdup(line);
+	memset(line, 0, sizeof(line));
+	return password;
+}
+
+
 static int client_config_line_proc(struct mosq_config *cfg, int pub_or_sub, int argc, char *argv[]);
 #ifdef WITH_TLS
 static void tls_keylog_callback(const SSL *ssl, const char *line);
@@ -939,7 +985,20 @@ int client_config_line_proc(struct mosq_config *cfg, int pub_or_sub, int argc, c
 				fprintf(stderr, "Error: -P argument given but no password specified.\n\n");
 				return 1;
 			}else{
+				free(cfg->password);
 				cfg->password = strdup(argv[i+1]);
+			}
+			i++;
+		}else if(!strcmp(argv[i], "--pw-file")){
+			if(i==argc-1){
+				fprintf(stderr, "Error: --pw-file argument given but no file specified.\n\n");
+				return 1;
+			}else{
+				free(cfg->password);
+				cfg->password = client_read_password_file(argv[i+1]);
+				if(!cfg->password){
+					return 1;
+				}
 			}
 			i++;
 #ifdef WITH_SOCKS

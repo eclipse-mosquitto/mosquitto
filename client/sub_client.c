@@ -319,6 +319,7 @@ static void print_usage(void)
 	printf("             expense of more packets being sent.\n");
 	printf(" --pretty : print formatted output rather than minimised output when using the\n");
 	printf("            JSON output format option.\n");
+	printf(" --pw-file : read the password from the first line of a file, instead of -P\n");
 	printf(" --quiet : don't print error messages.\n");
 	printf(" --random-filter : only print a percentage of received messages. Set to 100 to have all\n");
 	printf("                   messages printed, 50.0 to have half of the messages received on average\n");
