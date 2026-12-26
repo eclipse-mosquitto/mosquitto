@@ -12,6 +12,7 @@ do_test_broker_failure(conf_file, ["user"], port, 3, "Error: Empty 'user' value 
 do_test_broker_failure(conf_file, ["user "], port, 3, "Error: Empty 'user' value in configuration.") # Empty string, single space
 do_test_broker_failure(conf_file, ["user  "], port, 3, "Error: Empty 'user' value in configuration.") # Empty string, double space
 do_test_broker_failure(conf_file, ["pid_file /tmp/pid","pid_file /tmp/pid"], port, 3, "Error: Duplicate 'pid_file' value in configuration.") # Duplicate string
+do_test_broker_failure(conf_file, ["pid_file /tmp/pid\0junk", "unknown_option"], port, 3, "Error: Unable to read line in configuration.") # Embedded null
 do_test_broker_failure(conf_file, ["memory_limit"], port, 3, "Empty 'memory_limit' value in configuration.") # Empty ssize_t
 do_test_broker_failure(conf_file, ["accept_protocol_versions 3"], port, 3, "Error: The 'accept_protocol_versions' option requires a listener to be defined first.") # Missing listener
 do_test_broker_failure(conf_file, [f"listener {port}","accept_protocol_versions"], port, 3, "Error: Empty 'accept_protocol_versions' value in configuration.") # Empty value

@@ -2970,6 +2970,12 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 			}
 		}
 	}
+	if(!feof(fptr)){
+		/* Don't ignore the rest of the file, e.g. after an embedded null */
+		(*lineno)++;
+		log__printf(NULL, MOSQ_LOG_ERR, "Error: Unable to read line in configuration.");
+		return MOSQ_ERR_INVAL;
+	}
 	return MOSQ_ERR_SUCCESS;
 }
 
