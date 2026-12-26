@@ -125,6 +125,7 @@ msg_sequence_test:
 	./06-bridge-no-local.py
 	./06-bridge-outgoing-retain.py
 	./06-bridge-per-listener-settings.py
+	./06-bridge-per-listener-settings-retain.py
 	./06-bridge-reconnect-local-out.py
 	./06-bridge-remote-shutdown.py
 	./06-bridge-config-reload.py

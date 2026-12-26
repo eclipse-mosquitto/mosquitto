@@ -254,11 +254,20 @@ static int retain__process(struct mosquitto__retainhier *branch, struct mosquitt
 	/* Check for original source access */
 	if(db.config->check_retain_source && retained->origin != mosq_mo_broker && retained->data.source_id){
 		struct mosquitto retain_ctxt;
+		struct mosquitto *source;
 		memset(&retain_ctxt, 0, sizeof(struct mosquitto));
 
 		retain_ctxt.id = retained->data.source_id;
 		retain_ctxt.username = retained->data.source_username;
 		retain_ctxt.listener = retained->source_listener;
+
+		/* Messages from a bridge aren't ACL checked when they arrive, and a
+		 * bridge has no listener, so with per_listener_settings the check
+		 * below would always deny them. Treat them as the bridge. */
+		HASH_FIND(hh_id, db.contexts_by_id, retained->data.source_id, strlen(retained->data.source_id), source);
+		if(source){
+			retain_ctxt.bridge = source->bridge;
+		}
 
 		rc = mosquitto_acl_check(&retain_ctxt, retained->data.topic, retained->data.payloadlen, retained->data.payload,
 				retained->data.qos, retained->data.retain, retained->data.properties, MOSQ_ACL_WRITE);

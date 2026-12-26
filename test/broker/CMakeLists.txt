@@ -119,6 +119,7 @@ add_python_test(PY_TEST_NAMES ${PREFIX} 2 "06-bridge-fail-persist-resend-qos2.py
 add_python_test(PY_TEST_NAMES ${PREFIX} 1 "06-bridge-no-local.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 2 "06-bridge-outgoing-retain.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 2 "06-bridge-per-listener-settings.py")
+add_python_test(PY_TEST_NAMES ${PREFIX} 2 "06-bridge-per-listener-settings-retain.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 2 "06-bridge-reconnect-local-out.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 2 "06-bridge-remap-receive-wildcard.py")
 add_python_test(PY_TEST_NAMES ${PREFIX} 2 "06-bridge-remote-shutdown.py")
