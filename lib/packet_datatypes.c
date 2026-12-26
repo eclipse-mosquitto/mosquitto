@@ -253,7 +253,11 @@ int packet__read_varint(struct mosquitto__packet_in *packet, uint32_t *word, uin
 int packet__write_varint(struct mosquitto__packet *packet, uint32_t word)
 {
 	uint8_t byte;
-	int count = 0;
+
+	assert(packet);
+	if(word > MQTT_MAX_PAYLOAD){
+		return MOSQ_ERR_MALFORMED_PACKET;
+	}
 
 	do{
 		byte = (uint8_t)(word % 128);
@@ -263,11 +267,7 @@ int packet__write_varint(struct mosquitto__packet *packet, uint32_t word)
 			byte = byte | 0x80;
 		}
 		packet__write_byte(packet, byte);
-		count++;
-	}while(word > 0 && count < 5);
+	}while(word > 0);
 
-	if(count == 5){
-		return MOSQ_ERR_MALFORMED_PACKET;
-	}
 	return MOSQ_ERR_SUCCESS;
 }
