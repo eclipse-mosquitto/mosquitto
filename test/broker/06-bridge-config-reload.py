@@ -25,7 +25,7 @@ def accept_new_connection(sock):
     conn, _ = sock.accept()
     conn.settimeout(20)
 
-    client_id = socket.gethostname()+".bridge_sample"
+    client_id = "bridge_sample."+socket.gethostname()
     connect_packet = mqtt_packets.gen_connect(
         client_id, clean_session=False, proto_ver=0x84)
     connack_packet = mqtt_packets.gen_connack()

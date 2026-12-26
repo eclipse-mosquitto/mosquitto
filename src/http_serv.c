@@ -124,7 +124,8 @@ int http__read(struct mosquitto *mosq)
 		return MOSQ_ERR_MALFORMED_PACKET;
 	}
 
-	if(strncmp(http_method, "GET", http_method_len) && strncmp(http_method, "HEAD", http_method_len)){
+	if((http_method_len != 3 || strncmp(http_method, "GET", 3))
+			&& (http_method_len != 4 || strncmp(http_method, "HEAD", 4))){
 		/* FIXME Not supported - send 501 response */
 		return MOSQ_ERR_UNKNOWN;
 	}
@@ -135,7 +136,7 @@ int http__read(struct mosquitto *mosq)
 
 	for(size_t i=0; i<http_header_count; i++){
 		if(!strncasecmp(http_headers[i].name, "Upgrade", http_headers[i].name_len)){
-			if(!strncasecmp(http_headers[i].value, "websocket", http_headers[i].value_len)){
+			if(http_headers[i].value_len == 9 && !strncasecmp(http_headers[i].value, "websocket", 9)){
 				header_have_upgrade = true;
 			}
 		}else if(!strncasecmp(http_headers[i].name, "Connection", http_headers[i].name_len)){
@@ -145,7 +146,7 @@ int http__read(struct mosquitto *mosq)
 			size_t j;
 			for(j=0; j<http_headers[i].value_len; j++){
 				if(str[j] == ','){
-					if(!strncasecmp(&str[start], "upgrade", http_headers[i].value_len-j)){
+					if(j-start == 7 && !strncasecmp(&str[start], "upgrade", 7)){
 						header_have_connection = true;
 						break;
 					}else{
@@ -155,7 +156,7 @@ int http__read(struct mosquitto *mosq)
 					start = j+1;
 				}
 			}
-			if(!strncasecmp(&str[start], "upgrade", http_headers[i].value_len-j)){
+			if(http_headers[i].value_len-start == 7 && !strncasecmp(&str[start], "upgrade", 7)){
 				header_have_connection = true;
 			}
 		}else if(!strncasecmp(http_headers[i].name, "Sec-WebSocket-Key", http_headers[i].name_len)){
@@ -173,8 +174,8 @@ int http__read(struct mosquitto *mosq)
 			}
 		}else if(!strncasecmp(http_headers[i].name, "Sec-WebSocket-Protocol", http_headers[i].name_len)){
 			/* Check for "mqtt" */
-			if(!strncmp(http_headers[i].value, "mqtt", http_headers[i].value_len)
-					|| !strncmp(http_headers[i].value, "mqttv3.1", http_headers[i].value_len)){
+			if((http_headers[i].value_len == 4 && !strncmp(http_headers[i].value, "mqtt", 4))
+					|| (http_headers[i].value_len == 8 && !strncmp(http_headers[i].value, "mqttv3.1", 8))){
 
 				subprotocol = http_headers[i].value;
 				subprotocol_len = (int)http_headers[i].value_len;
@@ -195,7 +196,8 @@ int http__read(struct mosquitto *mosq)
 			if(mosq->listener){
 				bool have_match = false;
 				for(int j=0; j<mosq->listener->ws_origin_count; j++){
-					if(!strncmp(mosq->listener->ws_origins[j], http_headers[i].value, http_headers[i].value_len)){
+					if(strlen(mosq->listener->ws_origins[j]) == http_headers[i].value_len
+							&& !strncmp(mosq->listener->ws_origins[j], http_headers[i].value, http_headers[i].value_len)){
 						have_match = true;
 						break;
 					}

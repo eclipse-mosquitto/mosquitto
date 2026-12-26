@@ -23,7 +23,7 @@ def pub_helper(port):
 def do_test(address):
     (port1, port2) = mosq_test.get_port(2)
 
-    client_id = socket.gethostname()+".bridge_test"
+    client_id = "bridge_test."+socket.gethostname()
     connect_packet = mqtt_packets.gen_connect(client_id, clean_session=False, proto_ver=128+4)
     connack_packet = mqtt_packets.gen_connack(rc=0)
 

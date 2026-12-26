@@ -111,20 +111,23 @@ static struct mosquitto__bridge_topic *bridge__find_topic(struct mosquitto__brid
 		if(cur_topic->qos != qos){
 			continue;
 		}
-		if(cur_topic->topic != NULL && topic != NULL){
-			if(strcmp(cur_topic->topic, topic)){
-				continue;
-			}
+		if((cur_topic->topic == NULL) != (topic == NULL)){
+			continue;
 		}
-		if(cur_topic->local_prefix != NULL && local_prefix != NULL){
-			if(strcmp(cur_topic->local_prefix, local_prefix)){
-				continue;
-			}
+		if(cur_topic->topic != NULL && strcmp(cur_topic->topic, topic)){
+			continue;
 		}
-		if(cur_topic->remote_prefix != NULL && remote_prefix != NULL){
-			if(strcmp(cur_topic->remote_prefix, remote_prefix)){
-				continue;
-			}
+		if((cur_topic->local_prefix == NULL) != (local_prefix == NULL)){
+			continue;
+		}
+		if(cur_topic->local_prefix != NULL && strcmp(cur_topic->local_prefix, local_prefix)){
+			continue;
+		}
+		if((cur_topic->remote_prefix == NULL) != (remote_prefix == NULL)){
+			continue;
+		}
+		if(cur_topic->remote_prefix != NULL && strcmp(cur_topic->remote_prefix, remote_prefix)){
+			continue;
 		}
 		found = true;
 		break;

@@ -75,6 +75,23 @@ static void TEST_remap_invalid(void)
 }
 
 
+static void TEST_distinct_null_prefixes(void)
+{
+	struct mosquitto__bridge bridge;
+	int rc;
+
+	memset(&bridge, 0, sizeof(struct mosquitto__bridge));
+
+	rc = bridge__add_topic(&bridge, "pattern", bd_out, 0, "L/", NULL);
+	CU_ASSERT_EQUAL(rc, MOSQ_ERR_SUCCESS);
+	rc = bridge__add_topic(&bridge, "pattern", bd_out, 0, NULL, NULL);
+	CU_ASSERT_EQUAL(rc, MOSQ_ERR_SUCCESS);
+	CU_ASSERT_EQUAL(bridge.topic_count, 2);
+
+	bridge__cleanup_topics(&bridge);
+}
+
+
 /* ========================================================================
  * TEST SUITE SETUP
  * ======================================================================== */
@@ -93,6 +110,7 @@ int init_bridge_tests(void)
 	if(0
 			|| !CU_add_test(test_suite, "Remap valid", TEST_remap_valid)
 			|| !CU_add_test(test_suite, "Remap invalid", TEST_remap_invalid)
+			|| !CU_add_test(test_suite, "Distinct NULL prefixes", TEST_distinct_null_prefixes)
 			){
 
 		printf("Error adding Bridge remap CUnit tests.\n");

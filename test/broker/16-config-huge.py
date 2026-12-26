@@ -114,6 +114,7 @@ def write_config(filename, ports, per_listener_settings, plugver, acl_file):
         # Listeners
         f.write(f"plugin_load auth {mosq_paths.test_plugin(f'auth_plugin_v{plugver}')}\n")
         f.write("plugin_opt_test true\n")
+        f.write("plugin_opt_x true\n")
         f.write("auth_plugin_deny_special_chars false\n")
 
         f.write("listener %d\n" % (ports[0]))

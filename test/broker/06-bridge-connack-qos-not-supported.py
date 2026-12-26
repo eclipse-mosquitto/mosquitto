@@ -12,9 +12,9 @@ mosq_test.require_features(["INC_BRIDGE_SUPPORT"])
 
 def do_test():
     hostname = socket.gethostname()
-    client_id = hostname+".bridge_sample"
-    connect_packet_qos1 = mqtt_packets.gen_connect(client_id, clean_session=False, proto_ver=5, will_topic=f"$SYS/broker/connection/{hostname}.bridge_sample/state", will_payload=b"0", will_qos=1, will_retain=True)
-    connect_packet_qos0 = mqtt_packets.gen_connect(client_id, clean_session=False, proto_ver=5, will_topic=f"$SYS/broker/connection/{hostname}.bridge_sample/state", will_payload=b"0", will_qos=0, will_retain=True)
+    client_id = "bridge_sample."+hostname
+    connect_packet_qos1 = mqtt_packets.gen_connect(client_id, clean_session=False, proto_ver=5, will_topic=f"$SYS/broker/connection/bridge_sample.{hostname}/state", will_payload=b"0", will_qos=1, will_retain=True)
+    connect_packet_qos0 = mqtt_packets.gen_connect(client_id, clean_session=False, proto_ver=5, will_topic=f"$SYS/broker/connection/bridge_sample.{hostname}/state", will_payload=b"0", will_qos=0, will_retain=True)
 
     props = mqtt5_props.gen_byte_prop(mqtt5_props.MAXIMUM_QOS, 0)
     connack_packet_qos1 = mqtt_packets.gen_connack(rc=mqtt5_rc.QOS_NOT_SUPPORTED, proto_ver=5, properties=props)

@@ -55,26 +55,24 @@ static int scmp_p(const void *p1, const void *p2)
 {
 	const char *s1 = *(const char **)p1;
 	const char *s2 = *(const char **)p2;
+	int case_result = 0;
 	int result;
 
 	while(s1[0] && s2[0]){
-		/* Sort by case insensitive part first */
+		/* Sort by the complete case insensitive name first. */
 		result = toupper((unsigned char)s1[0]) - toupper((unsigned char)s2[0]);
-		if(result == 0){
-			/* Case insensitive part matched, now distinguish between case */
-			result = s1[0] - s2[0];
-			if(result != 0){
-				return result;
-			}
-		}else{
-			/* Return case insensitive match fail */
+		if(result != 0){
 			return result;
+		}
+		if(case_result == 0 && s1[0] != s2[0]){
+			case_result = s1[0] - s2[0];
 		}
 		s1++;
 		s2++;
 	}
 
-	return s1[0] - s2[0];
+	result = s1[0] - s2[0];
+	return result ? result : case_result;
 }
 
 #ifdef WIN32
@@ -158,7 +156,7 @@ int config__get_dir_files(const char *include_dir, char ***files, int *file_coun
 		return 1;
 	}
 	while((de = readdir(dh)) != NULL){
-		if(strlen(de->d_name) > 5){
+		if(strlen(de->d_name) >= 5){
 			if(!strcmp(&de->d_name[strlen(de->d_name)-5], ".conf")){
 				len = strlen(include_dir)+1+strlen(de->d_name)+1;
 
