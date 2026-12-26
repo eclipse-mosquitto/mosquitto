@@ -158,6 +158,7 @@ extern SERVICE_STATUS_HANDLE service_handle;
 static struct mosquitto__security_options *cur_security_options = NULL;
 
 static int conf__parse_bool(char **token, const char *name, bool *value, char **saveptr);
+static int conf__token_to_int(const char *token, const char *name, int *value);
 static int conf__parse_int(char **token, const char *name, int *value, char **saveptr);
 static int conf__parse_uint32(char **token, const char *name, uint32_t *value, char **saveptr);
 static int conf__parse_ssize_t(char **token, const char *name, ssize_t *value, char **saveptr);
@@ -2557,7 +2558,9 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 					token = strtok_r(NULL, " ", &saveptr);
 					REQUIRE_NON_EMPTY_OPTION(token, "restart_timeout");
 
-					cur_bridge->restart_timeout = atoi(token);
+					if(conf__token_to_int(token, "restart_timeout", &cur_bridge->restart_timeout)){
+						return MOSQ_ERR_INVAL;
+					}
 					cur_bridge->backoff_base = 0;
 					cur_bridge->backoff_cap = 0;
 					if(cur_bridge->restart_timeout < 1){
@@ -2570,7 +2573,9 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 					token = strtok_r(NULL, " ", &saveptr);
 					if(token){
 						cur_bridge->backoff_base = cur_bridge->restart_timeout;
-						cur_bridge->backoff_cap = atoi(token);
+						if(conf__token_to_int(token, "restart_timeout", &cur_bridge->backoff_cap)){
+							return MOSQ_ERR_INVAL;
+						}
 						if(cur_bridge->backoff_cap < cur_bridge->backoff_base){
 							log__printf(NULL, MOSQ_LOG_ERR, "Error: backoff cap is lower than the base in restart_timeout.");
 							return MOSQ_ERR_INVAL;
@@ -2581,7 +2586,9 @@ static int config__read_file_core(struct mosquitto__config *config, bool reload,
 
 						token = strtok_r(NULL, " ", &saveptr);
 						if(token){
-							cur_bridge->stable_connection_period = atoi(token);
+							if(conf__token_to_int(token, "restart_timeout", &cur_bridge->stable_connection_period)){
+								return MOSQ_ERR_INVAL;
+							}
 							if(cur_bridge->stable_connection_period < 0){
 								log__printf(NULL, MOSQ_LOG_ERR, "Error: stable connection period cannot be negative.");
 								return MOSQ_ERR_INVAL;
@@ -3173,21 +3180,30 @@ static int conf__parse_bool(char **token, const char *name, bool *value, char **
 }
 
 
+static int conf__token_to_int(const char *token, const char *name, int *value)
+{
+	char *endptr = NULL;
+	long l = strtol(token, &endptr, 0);
+
+	if(endptr == token || endptr[0] != '\0'){
+		log__printf(NULL, MOSQ_LOG_ERR, "Error: '%s' value not a number.", name);
+		return MOSQ_ERR_INVAL;
+	}
+	if(l > INT_MAX || l < INT_MIN){
+		log__printf(NULL, MOSQ_LOG_ERR, "Error: '%s' value out of range.", name);
+		return MOSQ_ERR_INVAL;
+	}
+	*value = (int)l;
+
+	return MOSQ_ERR_SUCCESS;
+}
+
+
 static int conf__parse_int(char **token, const char *name, int *value, char **saveptr)
 {
 	*token = strtok_r(NULL, " ", saveptr);
 	if(*token){
-		char *endptr = NULL;
-		long l = strtol(*token, &endptr, 0);
-		if(endptr == *token || endptr[0] != '\0'){
-			log__printf(NULL, MOSQ_LOG_ERR, "Error: '%s' value not a number.", name);
-			return MOSQ_ERR_INVAL;
-		}
-		if(l > INT_MAX || l < INT_MIN){
-			log__printf(NULL, MOSQ_LOG_ERR, "Error: '%s' value out of range.", name);
-			return MOSQ_ERR_INVAL;
-		}
-		*value = (int)l;
+		return conf__token_to_int(*token, name, value);
 	}else{
 		log__printf(NULL, MOSQ_LOG_ERR, "Error: Empty '%s' value in configuration.", name);
 		return MOSQ_ERR_INVAL;
