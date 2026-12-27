@@ -351,7 +351,7 @@ int handle__publish(struct mosquitto *context)
 	if(base_msg->data.payloadlen){
 		if(db.config->message_size_limit && base_msg->data.payloadlen > db.config->message_size_limit){
 			log__printf(NULL, MOSQ_LOG_DEBUG, "Dropped too large PUBLISH from %s (d%d, q%d, r%d, m%d, '%s', ... (%ld bytes))", context->id, dup, base_msg->data.qos, base_msg->data.retain, base_msg->data.source_mid, base_msg->data.topic, (long)base_msg->data.payloadlen);
-			return process_bad_message(context, base_msg, MQTT_RC_PACKET_TOO_LARGE);
+			return process_bad_message(context, base_msg, MQTT_RC_IMPLEMENTATION_SPECIFIC);
 		}
 		base_msg->data.payload = mosquitto_malloc(base_msg->data.payloadlen+1);
 		if(base_msg->data.payload == NULL){
