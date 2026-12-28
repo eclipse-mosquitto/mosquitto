@@ -10,6 +10,7 @@ ExecStart=/usr/sbin/mosquitto -c /etc/mosquitto/mosquitto.conf
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RuntimeDirectory=mosquitto
+RuntimeDirectoryMode=0755
 LogsDirectory=mosquitto
 
 [Install]
