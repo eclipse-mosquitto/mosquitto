@@ -200,7 +200,7 @@
 			<listitem>
 				<para>
 					<option>%n</option> the index number of the message received
-					in this run of &commandname;, starting at 1. This will be
+					in this run of the client, starting at 1. This will be
 					reset to zero when restarting the client, even if using a
 					persistent session.
 				</para>
