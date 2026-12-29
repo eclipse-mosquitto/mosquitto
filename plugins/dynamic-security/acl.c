@@ -226,6 +226,9 @@ static int acl_check(struct dynsec__data *data, struct mosquitto_evt_acl_check *
 		if(client == NULL){
 			return MOSQ_ERR_PLUGIN_DEFER;
 		}
+		if(client->disabled){
+			return MOSQ_ERR_ACL_DENIED;
+		}
 
 		/* Client roles */
 		rc = check(data, ed, client->rolelist);
