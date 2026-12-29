@@ -26,6 +26,8 @@ if __name__ == '__main__':
     do_test(['-o'], "Error: -o argument given but no options file specified.", 1)
     do_test(['-p'], "Error: -p argument given but no port specified.", 1)
     do_test(['-P'], "Error: -P argument given but no password specified.", 1)
+    do_test(['--pw-file'], "Error: --pw-file argument given but no file specified.", 1)
+    do_test(['--pw-file', '/nonexistent/pwfile'], 'Error: Unable to open password file "/nonexistent/pwfile".', 1)
     if mosq_test.check_features(["WITH_SOCKS"]):
         do_test(['--proxy'], "Error: --proxy argument given but no proxy url specified.", 1)
         do_test(['--proxy', 'invalid://host'], "Error: Unsupported proxy protocol: invalid://host", 1)

@@ -1,0 +1,18 @@
+<varlistentry>
+	<term><option>--pw-file</option></term>
+	<listitem>
+		<para>
+			Read the password from the first line of a file, instead of
+			giving it with <option>-P</option>. The line ending is
+			removed. Command line arguments are visible to other users
+			and processes on the system, while a file can be protected
+			with its permissions. If both
+			<option>-P</option> and <option>--pw-file</option> are
+			given, the last one is used.
+		</para>
+		<para>
+			See also the <option>--pw</option> and
+			<option>--username</option> options.
+		</para>
+	</listitem>
+</varlistentry>
