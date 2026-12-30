@@ -89,6 +89,31 @@ endif()
 add_test(NAME unit-persist-write-test COMMAND persist-write-test)
 mosq_test_set_windows_path("unit-persist-write-test")
 
+# retain-test
+add_library(retain-obj
+    OBJECT
+        ../../../lib/property_mosq.c
+        ../../../lib/packet_datatypes.c
+        ../../../src/database.c
+        ../../../src/retain.c
+        ../../../src/topic_tok.c
+)
+target_compile_definitions(retain-obj PRIVATE WITH_BROKER WITH_SYS_TREE)
+target_include_directories(retain-obj PRIVATE ${mosquitto_SOURCE_DIR}/libcommon)
+target_link_libraries(retain-obj PUBLIC common-unit-test-header)
+
+add_executable(retain-test
+    retain_stubs.c
+    retain_test.c
+)
+target_compile_definitions(retain-test PRIVATE WITH_BROKER WITH_SYS_TREE)
+target_link_libraries(retain-test PRIVATE common-unit-test-header retain-obj libmosquitto_common)
+if(WIN32)
+	target_link_libraries(retain-test PRIVATE ws2_32)
+endif()
+add_test(NAME unit-retain-test COMMAND retain-test)
+mosq_test_set_windows_path("unit-retain-test")
+
 # subs-test
 add_library(subs-obj
     OBJECT

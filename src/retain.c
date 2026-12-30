@@ -287,6 +287,15 @@ static int retain__process(struct mosquitto__retainhier *branch, struct mosquitt
 }
 
 
+static void retain__free_if_empty(struct mosquitto__retainhier **parent_children, struct mosquitto__retainhier *node)
+{
+	if(node->parent && node->children == NULL && node->retained == NULL){
+		HASH_DELETE(hh, *parent_children, node);
+		mosquitto_FREE(node);
+	}
+}
+
+
 static int retain__search(struct mosquitto__retainhier *retainhier, char **split_topics, struct mosquitto *context, const struct mosquitto_subscription *sub, int level)
 {
 	struct mosquitto__retainhier *branch, *branch_tmp;
@@ -305,6 +314,7 @@ static int retain__search(struct mosquitto__retainhier *retainhier, char **split
 			if(branch->children){
 				retain__search(branch, split_topics, context, sub, level+1);
 			}
+			retain__free_if_empty(&retainhier->children, branch);
 		}
 	}else{
 		if(!strcmp(split_topics[0], "+")){
@@ -322,6 +332,7 @@ static int retain__search(struct mosquitto__retainhier *retainhier, char **split
 						retain__process(branch, context, sub);
 					}
 				}
+				retain__free_if_empty(&retainhier->children, branch);
 			}
 		}else{
 			HASH_FIND(hh, retainhier->children, split_topics[0], strlen(split_topics[0]), branch);
@@ -339,6 +350,7 @@ static int retain__search(struct mosquitto__retainhier *retainhier, char **split
 						retain__process(branch, context, sub);
 					}
 				}
+				retain__free_if_empty(&retainhier->children, branch);
 			}
 		}
 	}
@@ -384,10 +396,8 @@ void retain__expire(struct mosquitto__retainhier **retainhier)
 	HASH_ITER(hh, *retainhier, peer, retainhier_tmp){
 		retain__expire(&peer->children);
 
-		struct mosquitto__retainhier *parent = peer->parent;
-		if(retain__delete_expired_msg(peer)){
-			retain__clean_empty_hierarchy(parent);
-		}
+		retain__delete_expired_msg(peer);
+		retain__free_if_empty(retainhier, peer);
 	}
 }
 
