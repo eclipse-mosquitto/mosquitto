@@ -10,7 +10,7 @@ LOCAL_CPPFLAGS+=-DWITH_BROKER -I${R}/src -I${R}/test -I${R}/lib -DTEST_SOURCE_DI
 LOCAL_LDFLAGS+=-coverage
 LOCAL_LDADD+=-lcunit ${LIBMOSQ_COMMON}
 
-ALL_TESTS:=keepalive_test subs_test
+ALL_TESTS:=keepalive_test retain_test subs_test
 
 ifeq ($(WITH_BRIDGE),yes)
 	ALL_TESTS+=bridge_topic_test
@@ -73,6 +73,17 @@ PERSIST_WRITE_OBJS = \
 		${R}/src/topic_tok.o \
 		${R}/src/util_mosq.o
 
+RETAIN_TEST_OBJS = \
+		retain_test.o \
+		retain_stubs.o
+
+RETAIN_OBJS = \
+		${R}/src/database.o \
+		${R}/src/packet_datatypes.o \
+		${R}/src/property_mosq.o \
+		${R}/src/retain.o \
+		${R}/src/topic_tok.o
+
 SUBS_TEST_OBJS = \
 		subs_test.o \
 		subs_stubs.o
@@ -100,6 +111,9 @@ persist_read_test : ${PERSIST_READ_TEST_OBJS} ${PERSIST_READ_OBJS}
 persist_write_test : ${PERSIST_WRITE_TEST_OBJS} ${PERSIST_WRITE_OBJS}
 	$(CROSS_COMPILE)$(CC) $(LOCAL_LDFLAGS) -o $@ $^ $(LOCAL_LDADD)
 
+retain_test : ${RETAIN_TEST_OBJS} ${RETAIN_OBJS}
+	$(CROSS_COMPILE)$(CC) $(LOCAL_LDFLAGS) -o $@ $^ $(LOCAL_LDADD)
+
 subs_test : ${SUBS_TEST_OBJS} ${SUBS_OBJS}
 	$(CROSS_COMPILE)$(CC) $(LOCAL_LDFLAGS) -o $@ $^ $(LOCAL_LDADD)
 
@@ -114,6 +128,9 @@ ${PERSIST_READ_TEST_OBJS} : %.o: %.c
 	${CROSS_COMPILE}${CC} $(LOCAL_CPPFLAGS) $(LOCAL_CFLAGS) -c $< -o $@
 
 ${PERSIST_WRITE_TEST_OBJS} : %.o: %.c
+	${CROSS_COMPILE}${CC} $(LOCAL_CPPFLAGS) $(LOCAL_CFLAGS) -c $< -o $@
+
+${RETAIN_TEST_OBJS} : %.o: %.c
 	${CROSS_COMPILE}${CC} $(LOCAL_CPPFLAGS) $(LOCAL_CFLAGS) -c $< -o $@
 
 ${SUBS_TEST_OBJS} : %.o: %.c
