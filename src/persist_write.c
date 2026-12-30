@@ -163,15 +163,8 @@ static int persist__client_save(FILE *db_fptr)
 	HASH_ITER(hh_id, db.contexts_by_id, context, ctxt_tmp){
 		memset(&chunk, 0, sizeof(struct P_client));
 
-		if(context &&
-				context->session_expiry_interval != MQTT_SESSION_EXPIRY_IMMEDIATE &&
-#ifdef WITH_BRIDGE
-				((!context->bridge && context->clean_start == false)
-				|| (context->bridge && context->bridge->clean_start_local == false))
-#else
-				context->clean_start == false
-#endif
-				){
+		if(context && context->session_expiry_interval != MQTT_SESSION_EXPIRY_IMMEDIATE
+				&& (!context->bridge || context->bridge->clean_start_local == false)){
 			chunk.F.session_expiry_time = context->session_expiry_time;
 			if(context->session_expiry_interval != MQTT_SESSION_EXPIRY_NEVER
 					&& context->session_expiry_time == 0){
@@ -245,7 +238,7 @@ static int persist__subs_save(FILE *db_fptr, struct mosquitto__subhier *node, co
 	sub = node->subs;
 	while(sub){
 		if(sub->context->session_expiry_interval != MQTT_SESSION_EXPIRY_IMMEDIATE
-				&& sub->context->clean_start == false
+				&& (!sub->context->bridge || sub->context->clean_start == false)
 				&& sub->context->id){
 
 			memset(&sub_chunk, 0, sizeof(struct P_sub));

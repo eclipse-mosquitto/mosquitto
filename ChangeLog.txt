@@ -12,6 +12,8 @@
   Closes #3515.
 - Fix will messages being incorrectly delayed if a client set
   session-expiry-interval=0 when using will-delay-interval>0. Closes #3505.
+- Fix built-in persistence not saving MQTT v5 sessions with Clean Start set
+  and a non-zero Session Expiry Interval. Closes #3759.
 
 # Common lib:
 - Fix potential crash if reading a file in restricted mode and the group id
