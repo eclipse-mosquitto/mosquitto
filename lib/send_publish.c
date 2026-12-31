@@ -63,6 +63,7 @@ int send__publish(struct mosquitto *mosq, uint16_t mid, const char *topic, uint3
 	bool payload_changed = false;
 	bool topic_changed = false;
 	bool properties_changed = false;
+	const char *send_topic;
 
 	{
 		struct mosquitto_base_msg tmp_msg;
@@ -116,6 +117,9 @@ int send__publish(struct mosquitto *mosq, uint16_t mid, const char *topic, uint3
 			return MOSQ_ERR_SUCCESS;
 		}
 	}
+	/* send_topic may be adjusted by the mount_point handling below, so keep
+	 * the original topic pointer for freeing plugin-allocated topics. */
+	send_topic = topic;
 #endif
 
 	if(!mosq->retain_available){
@@ -125,11 +129,12 @@ int send__publish(struct mosquitto *mosq, uint16_t mid, const char *topic, uint3
 #ifdef WITH_BROKER
 	if(mosq->listener && mosq->listener->mount_point){
 		len = strlen(mosq->listener->mount_point);
-		if(len < strlen(topic)){
-			topic += len;
+		if(len < strlen(send_topic)){
+			send_topic += len;
 		}else{
 			/* Invalid topic string. Should never happen, but silently swallow the message anyway. */
-			return MOSQ_ERR_SUCCESS;
+			rc = MOSQ_ERR_SUCCESS;
+			goto cleanup;
 		}
 	}
 #ifdef WITH_BRIDGE
@@ -139,14 +144,15 @@ int send__publish(struct mosquitto *mosq, uint16_t mid, const char *topic, uint3
 					&& (cur_topic->remote_prefix || cur_topic->local_prefix)){
 				/* Topic mapping required on this topic if the message matches */
 
-				rc = mosquitto_topic_matches_sub(cur_topic->local_topic, topic, &match);
+				rc = mosquitto_topic_matches_sub(cur_topic->local_topic, send_topic, &match);
 				if(rc){
-					return rc;
+					goto cleanup;
 				}
 				if(match){
-					mapped_topic = mosquitto_strdup(topic);
+					mapped_topic = mosquitto_strdup(send_topic);
 					if(!mapped_topic){
-						return MOSQ_ERR_NOMEM;
+						rc = MOSQ_ERR_NOMEM;
+						goto cleanup;
 					}
 					if(cur_topic->local_prefix){
 						/* This prefix needs removing. */
@@ -154,7 +160,8 @@ int send__publish(struct mosquitto *mosq, uint16_t mid, const char *topic, uint3
 							topic_temp = mosquitto_strdup(mapped_topic+strlen(cur_topic->local_prefix));
 							mosquitto_FREE(mapped_topic);
 							if(!topic_temp){
-								return MOSQ_ERR_NOMEM;
+								rc = MOSQ_ERR_NOMEM;
+								goto cleanup;
 							}
 							mapped_topic = topic_temp;
 						}
@@ -166,7 +173,8 @@ int send__publish(struct mosquitto *mosq, uint16_t mid, const char *topic, uint3
 						topic_temp = mosquitto_malloc(len+1);
 						if(!topic_temp){
 							mosquitto_FREE(mapped_topic);
-							return MOSQ_ERR_NOMEM;
+							rc = MOSQ_ERR_NOMEM;
+							goto cleanup;
 						}
 						snprintf(topic_temp, len, "%s%s", cur_topic->remote_prefix, mapped_topic);
 						topic_temp[len] = '\0';
@@ -177,20 +185,21 @@ int send__publish(struct mosquitto *mosq, uint16_t mid, const char *topic, uint3
 					metrics__int_inc(mosq_counter_pub_bytes_sent, payloadlen);
 					rc =  send__real_publish(mosq, mid, mapped_topic, payloadlen, payload, qos, retain, dup, subscription_identifier, store_props, expiry_interval);
 					mosquitto_FREE(mapped_topic);
-					return rc;
+					goto cleanup;
 				}
 			}
 		}
 	}
 #endif
-	log__printf(mosq, MOSQ_LOG_DEBUG, "Sending PUBLISH to %s (d%d, q%d, r%d, m%d, '%s', ... (%ld bytes))", SAFE_PRINT(mosq->id), dup, qos, retain, mid, topic, (long)payloadlen);
+	log__printf(mosq, MOSQ_LOG_DEBUG, "Sending PUBLISH to %s (d%d, q%d, r%d, m%d, '%s', ... (%ld bytes))", SAFE_PRINT(mosq->id), dup, qos, retain, mid, send_topic, (long)payloadlen);
 	metrics__int_inc(mosq_counter_pub_bytes_sent, payloadlen);
 #else
 	log__printf(mosq, MOSQ_LOG_DEBUG, "Client %s sending PUBLISH (d%d, q%d, r%d, m%d, '%s', ... (%ld bytes))", SAFE_PRINT(mosq->id), dup, qos, retain, mid, topic, (long)payloadlen);
 #endif
 
 #ifdef WITH_BROKER
-	rc = send__real_publish(mosq, mid, topic, payloadlen, payload, qos, retain, dup, subscription_identifier, store_props, expiry_interval);
+	rc = send__real_publish(mosq, mid, send_topic, payloadlen, payload, qos, retain, dup, subscription_identifier, store_props, expiry_interval);
+cleanup:
 	if(payload_changed){
 		mosquitto_free((void *)payload);
 	}
